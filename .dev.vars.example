@@ -1,0 +1,13 @@
+# Dummy secrets untuk local development (`wrangler dev`)
+# Salin file ini menjadi `.dev.vars` lalu isi dengan nilai sebenarnya.
+
+JWT_ACCESS_SECRET=dummy_jwt_access_secret_minimal_32_karakter
+JWT_REFRESH_SECRET=dummy_jwt_refresh_secret_minimal_32_karakter
+OTP_PEPPER=dummy_otp_pepper_secret
+
+MAILJET_API_KEY=dummy_mailjet_api_key
+MAILJET_SECRET_KEY=dummy_mailjet_secret_key
+MAIL_FROM_EMAIL=noreply@example.com
+
+RAG_SERVICE_URL=https://dummy-rag-service.example.com
+RAG_SERVICE_API_KEY=dummy_rag_service_api_key

@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "teratur-backend",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // D1 Database binding (isi database_id setelah menjalankan: npx wrangler d1 create teratur-db)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "teratur-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "drizzle/migrations"
+    }
+  ],
+
+  // Non-secret environment variables (sesuaikan nilainya)
+  "vars": {
+    "NODE_ENV": "development",
+    "APP_TZ": "Asia/Makassar",
+    "CORS_ORIGINS": "http://localhost:5173",
+    "APP_URL": "http://localhost:5173",
+    "MAIL_FROM_NAME": "Teratur",
+    "SEED_DEMO": "true",
+    "LOG_LEVEL": "info"
+  }
+
+  // Untuk secrets (JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, OTP_PEPPER,
+  // MAILJET_API_KEY, MAILJET_SECRET_KEY, MAIL_FROM_EMAIL, RAG_SERVICE_URL, RAG_SERVICE_API_KEY):
+  // - Lokal: taruh di file .dev.vars (lihat .dev.vars.example)
+  // - Production: gunakan `npx wrangler secret put <NAMA_SECRET>`
+}
