@@ -10,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "teratur-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "c41efb20-052d-453e-ad66-911241567fcf",
       "migrations_dir": "drizzle/migrations"
     }
   ],
@@ -19,8 +19,8 @@
   "vars": {
     "NODE_ENV": "development",
     "APP_TZ": "Asia/Makassar",
-    "CORS_ORIGINS": "http://localhost:5173",
-    "APP_URL": "http://localhost:5173",
+    "CORS_ORIGINS": "https://teratur.co.id",
+    "APP_URL": "https://teratur.co.id",
     "MAIL_FROM_NAME": "Teratur",
     "SEED_DEMO": "true",
     "LOG_LEVEL": "info"
