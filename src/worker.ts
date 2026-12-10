@@ -73,6 +73,13 @@ app.get('/openapi.json', (c) => {
   return c.json(openApiDocument);
 });
 
+app.get(
+  '/docs',
+  Scalar({
+    url: '/openapi.json',
+  })
+)
+
 // API v1 routes
 const v1 = new Hono<AppEnv>();
 
