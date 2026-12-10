@@ -2,6 +2,7 @@ import './docs/zodOpenapi.js';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
+import { Scalar } from '@scalar/hono-api-reference'; // <-- 1. Tambahkan import ini
 import { ZodError } from 'zod';
 import { ZodError as ZodV4Error } from 'zod/v4';
 import type { AppEnv } from './types/hono.js';
@@ -33,8 +34,14 @@ import { posRouter } from './modules/pos/pos.routes.js';
 
 const app = new Hono<AppEnv>();
 
-// Security headers & CORS
-app.use('*', secureHeaders());
+// 2. Kecualikan /docs dari secureHeaders() agar CDN Scalar tidak diblokir CSP
+app.use('*', async (c, next) => {
+  if (c.req.path === '/docs') {
+    return next();
+  }
+  return secureHeaders()(c, next);
+});
+
 app.use('*', async (c, next) => {
   const origins = (c.env.CORS_ORIGINS || 'http://localhost:5173')
     .split(',')
@@ -48,6 +55,32 @@ app.use('*', async (c, next) => {
 
   return corsMiddleware(c, next);
 });
+
+// 3. Daftarkan endpoint docs sebelum middleware D1 agar tidak membebani Worker
+const openApiDocument = generateOpenApiDocument();
+
+app.get('/openapi.json', (c) => {
+  return c.json(openApiDocument);
+});
+
+app.get('/docs', (c) => {
+  return c.html(`<!doctype html>
+<html>
+  <head>
+    <title>Teratur Backend API Docs</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+  </head>
+  <body>
+    <script
+      id="api-reference"
+      data-url="/openapi.json"
+    ></script>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+  </body>
+</html>`);
+});
+
 
 // Request ID & Drizzle D1 request-scoped storage
 app.use('*', async (c, next) => {
@@ -67,18 +100,6 @@ app.get('/healthz', (c) => {
 app.get('/health', (c) => {
   return c.json({ status: 'ok', ts: new Date().toISOString() });
 });
-
-const openApiDocument = generateOpenApiDocument();
-app.get('/openapi.json', (c) => {
-  return c.json(openApiDocument);
-});
-
-app.get(
-  '/docs',
-  Scalar({
-    url: '/openapi.json',
-  })
-)
 
 // API v1 routes
 const v1 = new Hono<AppEnv>();
@@ -185,3 +206,4 @@ app.onError((err, c) => {
 });
 
 export default app;
+
