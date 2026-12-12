@@ -2,7 +2,8 @@ import './docs/zodOpenapi.js';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
-import { Scalar } from '@scalar/hono-api-reference'; // <-- 1. Tambahkan import ini
+import { createDb, dbStorage } from './db/client.js';
+import { runSeed } from './db/seed.js';
 import { ZodError } from 'zod';
 import { ZodError as ZodV4Error } from 'zod/v4';
 import type { AppEnv } from './types/hono.js';
@@ -34,7 +35,7 @@ import { posRouter } from './modules/pos/pos.routes.js';
 
 const app = new Hono<AppEnv>();
 
-// 2. Kecualikan /docs dari secureHeaders() agar CDN Scalar tidak diblokir CSP
+i// 2. Kecualikan /docs dari secureHeaders() agar CDN Scalar tidak diblokir CSP
 app.use('*', async (c, next) => {
   if (c.req.path === '/docs') {
     return next();
@@ -138,6 +139,29 @@ v1.route('/payroll', payrollRouter);
 v1.route('/ai', aiRouter);
 v1.route('/reports', reportsRouter);
 v1.route('/pos', posRouter);
+v1.post('/dev/seed', async (c) => {
+  const secret = c.req.header('x-seed-secret');
+  if (!secret || secret !== c.env.JWT_ACCESS_SECRET) {
+    return c.json(
+      {
+        error: {
+          code: 'UNAUTHORIZED',
+          message: 'Seed secret tidak valid',
+        },
+        requestId: c.get('requestId'),
+      },
+      401
+    );
+  }
+
+  const db = c.get('db');
+  const result = await runSeed(db);
+
+  return c.json({
+    data: result,
+    requestId: c.get('requestId'),
+  });
+});
 
 app.route('/api/v1', v1);
 app.route('/api', v1);

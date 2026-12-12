@@ -1,6 +1,6 @@
-import crypto from 'crypto';
 import { eq } from 'drizzle-orm';
-import { db, queryClient } from './client.js';
+import type { DrizzleD1Database } from 'drizzle-orm/d1';
+import * as schema from './schema/index.js';
 import {
   users,
   organizations,
@@ -29,8 +29,6 @@ import {
   documentCounters,
 } from './schema/index.js';
 import { hashPassword } from '../lib/password.js';
-import { logger } from '../lib/logger.js';
-import { env } from '../config/env.js';
 import { getWitaDateString, getWitaDateNDaysAgo } from '../lib/time.js';
 
 export type SeedIngredient = {
@@ -39,9 +37,9 @@ export type SeedIngredient = {
   category: 'dairy' | 'coffee_bean' | 'syrup' | 'packaging' | 'flavor_powder' | 'other';
   uom: 'ml' | 'gram' | 'kg' | 'pcs' | 'liter' | 'botol' | 'karton' | 'pouch' | 'pack' | 'orang' | 'bulan';
   purchasePriceIdr: number;
-  lastPurchaseUnitCost: string;
-  minStock: string;
-  initialStock: string;
+  lastPurchaseUnitCost: number;
+  minStock: number;
+  initialStock: number;
 };
 
 export type SeedProduct = {
@@ -50,7 +48,7 @@ export type SeedProduct = {
   category: string;
   sellingPriceIdr: number;
   kind: 'made_to_order' | 'finished_good' | 'pre_order';
-  initialStock?: string;
+  initialStock?: number;
   recipe?: Array<{ ingredientSku: string; qty: number }>;
 };
 
@@ -115,9 +113,6 @@ export type SeedOrganization = {
 export const SEED_DATA: SeedOrganization[] = [
   // ==========================================
   // ORGANISASI 1: Kopi Teratur (Bandung)
-  // Owner 1: Budi Santoso
-  // Outlet 1: Kopi Teratur - Braga
-  // Outlet 2: Kopi Teratur - Dago
   // ==========================================
   {
     owner: {
@@ -185,9 +180,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'coffee_bean',
             uom: 'gram',
             purchasePriceIdr: 290,
-            lastPurchaseUnitCost: '290.0000',
-            minStock: '1000.0000',
-            initialStock: '150000.0000',
+            lastPurchaseUnitCost: 290,
+            minStock: 1000,
+            initialStock: 150000,
           },
           {
             sku: 'ING-BRG-UHT',
@@ -195,9 +190,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 22,
-            lastPurchaseUnitCost: '22.0000',
-            minStock: '5000.0000',
-            initialStock: '400000.0000',
+            lastPurchaseUnitCost: 22,
+            minStock: 5000,
+            initialStock: 400000,
           },
           {
             sku: 'ING-BRG-AREN',
@@ -205,9 +200,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'syrup',
             uom: 'ml',
             purchasePriceIdr: 36,
-            lastPurchaseUnitCost: '36.0000',
-            minStock: '1500.0000',
-            initialStock: '150000.0000',
+            lastPurchaseUnitCost: 36,
+            minStock: 1500,
+            initialStock: 150000,
           },
           {
             sku: 'ING-BRG-CUP16',
@@ -215,9 +210,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'packaging',
             uom: 'pcs',
             purchasePriceIdr: 900,
-            lastPurchaseUnitCost: '900.0000',
-            minStock: '100.0000',
-            initialStock: '20000.0000',
+            lastPurchaseUnitCost: 900,
+            minStock: 100,
+            initialStock: 20000,
           },
           {
             sku: 'ING-BRG-BTL1L',
@@ -225,9 +220,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'packaging',
             uom: 'pcs',
             purchasePriceIdr: 4500,
-            lastPurchaseUnitCost: '4500.0000',
-            minStock: '20.0000',
-            initialStock: '2000.0000',
+            lastPurchaseUnitCost: 4500,
+            minStock: 20,
+            initialStock: 2000,
           },
         ],
         products: [
@@ -273,7 +268,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Pastry & Bakery',
             sellingPriceIdr: 24000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
           {
             sku: 'PRD-BRG-SRKYA',
@@ -281,7 +276,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Pastry & Bakery',
             sellingPriceIdr: 18000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
         ],
       },
@@ -326,9 +321,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'coffee_bean',
             uom: 'gram',
             purchasePriceIdr: 300,
-            lastPurchaseUnitCost: '300.0000',
-            minStock: '1000.0000',
-            initialStock: '150000.0000',
+            lastPurchaseUnitCost: 300,
+            minStock: 1000,
+            initialStock: 150000,
           },
           {
             sku: 'ING-DGO-ALM',
@@ -336,9 +331,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 45,
-            lastPurchaseUnitCost: '45.0000',
-            minStock: '3000.0000',
-            initialStock: '300000.0000',
+            lastPurchaseUnitCost: 45,
+            minStock: 3000,
+            initialStock: 300000,
           },
           {
             sku: 'ING-DGO-MTC',
@@ -346,9 +341,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'flavor_powder',
             uom: 'gram',
             purchasePriceIdr: 350,
-            lastPurchaseUnitCost: '350.0000',
-            minStock: '300.0000',
-            initialStock: '50000.0000',
+            lastPurchaseUnitCost: 350,
+            minStock: 300,
+            initialStock: 50000,
           },
           {
             sku: 'ING-DGO-VAN',
@@ -356,9 +351,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'syrup',
             uom: 'ml',
             purchasePriceIdr: 100,
-            lastPurchaseUnitCost: '100.0000',
-            minStock: '500.0000',
-            initialStock: '80000.0000',
+            lastPurchaseUnitCost: 100,
+            minStock: 500,
+            initialStock: 80000,
           },
           {
             sku: 'ING-DGO-CUP16',
@@ -366,9 +361,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'packaging',
             uom: 'pcs',
             purchasePriceIdr: 950,
-            lastPurchaseUnitCost: '950.0000',
-            minStock: '100.0000',
-            initialStock: '20000.0000',
+            lastPurchaseUnitCost: 950,
+            minStock: 100,
+            initialStock: 20000,
           },
         ],
         products: [
@@ -415,7 +410,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Pastry & Bakery',
             sellingPriceIdr: 27000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
           {
             sku: 'PRD-DGO-BRWNE',
@@ -423,7 +418,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Pastry & Bakery',
             sellingPriceIdr: 25000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
         ],
       },
@@ -432,9 +427,6 @@ export const SEED_DATA: SeedOrganization[] = [
 
   // ==========================================
   // ORGANISASI 2: Seduh Selaras (Jakarta)
-  // Owner 2: Hendra Wijaya
-  // Outlet 3: Seduh Selaras - Senopati
-  // Outlet 4: Seduh Selaras - Kemang
   // ==========================================
   {
     owner: {
@@ -502,9 +494,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'coffee_bean',
             uom: 'gram',
             purchasePriceIdr: 320,
-            lastPurchaseUnitCost: '320.0000',
-            minStock: '1500.0000',
-            initialStock: '180000.0000',
+            lastPurchaseUnitCost: 320,
+            minStock: 1500,
+            initialStock: 180000,
           },
           {
             sku: 'ING-SNP-UHT',
@@ -512,9 +504,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 25,
-            lastPurchaseUnitCost: '25.0000',
-            minStock: '6000.0000',
-            initialStock: '500000.0000',
+            lastPurchaseUnitCost: 25,
+            minStock: 6000,
+            initialStock: 500000,
           },
           {
             sku: 'ING-SNP-SKM',
@@ -522,9 +514,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 30,
-            lastPurchaseUnitCost: '30.0000',
-            minStock: '1000.0000',
-            initialStock: '150000.0000',
+            lastPurchaseUnitCost: 30,
+            minStock: 1000,
+            initialStock: 150000,
           },
           {
             sku: 'ING-SNP-CRM',
@@ -532,9 +524,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'syrup',
             uom: 'ml',
             purchasePriceIdr: 110,
-            lastPurchaseUnitCost: '110.0000',
-            minStock: '500.0000',
-            initialStock: '80000.0000',
+            lastPurchaseUnitCost: 110,
+            minStock: 500,
+            initialStock: 80000,
           },
           {
             sku: 'ING-SNP-CUP16',
@@ -542,9 +534,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'packaging',
             uom: 'pcs',
             purchasePriceIdr: 1100,
-            lastPurchaseUnitCost: '1100.0000',
-            minStock: '100.0000',
-            initialStock: '25000.0000',
+            lastPurchaseUnitCost: 1100,
+            minStock: 100,
+            initialStock: 25000,
           },
         ],
         products: [
@@ -592,7 +584,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Artisan Pastry',
             sellingPriceIdr: 38000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
           {
             sku: 'PRD-SNP-CNMN',
@@ -600,7 +592,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Artisan Pastry',
             sellingPriceIdr: 28000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
         ],
       },
@@ -645,9 +637,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'coffee_bean',
             uom: 'gram',
             purchasePriceIdr: 180,
-            lastPurchaseUnitCost: '180.0000',
-            minStock: '1000.0000',
-            initialStock: '150000.0000',
+            lastPurchaseUnitCost: 180,
+            minStock: 1000,
+            initialStock: 150000,
           },
           {
             sku: 'ING-KMG-OAT',
@@ -655,9 +647,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 42,
-            lastPurchaseUnitCost: '42.0000',
-            minStock: '4000.0000',
-            initialStock: '350000.0000',
+            lastPurchaseUnitCost: 42,
+            minStock: 4000,
+            initialStock: 350000,
           },
           {
             sku: 'ING-KMG-TEA',
@@ -665,9 +657,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'other',
             uom: 'gram',
             purchasePriceIdr: 150,
-            lastPurchaseUnitCost: '150.0000',
-            minStock: '300.0000',
-            initialStock: '50000.0000',
+            lastPurchaseUnitCost: 150,
+            minStock: 300,
+            initialStock: 50000,
           },
           {
             sku: 'ING-KMG-BERRY',
@@ -675,9 +667,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'syrup',
             uom: 'ml',
             purchasePriceIdr: 105,
-            lastPurchaseUnitCost: '105.0000',
-            minStock: '500.0000',
-            initialStock: '80000.0000',
+            lastPurchaseUnitCost: 105,
+            minStock: 500,
+            initialStock: 80000,
           },
           {
             sku: 'ING-KMG-CUP16',
@@ -685,9 +677,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'packaging',
             uom: 'pcs',
             purchasePriceIdr: 1000,
-            lastPurchaseUnitCost: '1000.0000',
-            minStock: '100.0000',
-            initialStock: '20000.0000',
+            lastPurchaseUnitCost: 1000,
+            minStock: 100,
+            initialStock: 20000,
           },
         ],
         products: [
@@ -733,7 +725,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Pastry & Snack',
             sellingPriceIdr: 32000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
           {
             sku: 'PRD-KMG-FRIES',
@@ -741,7 +733,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Pastry & Snack',
             sellingPriceIdr: 30000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
         ],
       },
@@ -750,9 +742,6 @@ export const SEED_DATA: SeedOrganization[] = [
 
   // ==========================================
   // ORGANISASI 3: Rasa Kembara (Yogyakarta)
-  // Owner 3: Anisa Rahmawati
-  // Outlet 5: Rasa Kembara - Malioboro
-  // Outlet 6: Rasa Kembara - Prawirotaman
   // ==========================================
   {
     owner: {
@@ -820,9 +809,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'coffee_bean',
             uom: 'gram',
             purchasePriceIdr: 140,
-            lastPurchaseUnitCost: '140.0000',
-            minStock: '1000.0000',
-            initialStock: '160000.0000',
+            lastPurchaseUnitCost: 140,
+            minStock: 1000,
+            initialStock: 160000,
           },
           {
             sku: 'ING-MLB-UHT',
@@ -830,9 +819,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 18,
-            lastPurchaseUnitCost: '18.0000',
-            minStock: '4000.0000',
-            initialStock: '400000.0000',
+            lastPurchaseUnitCost: 18,
+            minStock: 4000,
+            initialStock: 400000,
           },
           {
             sku: 'ING-MLB-AREN',
@@ -840,9 +829,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'syrup',
             uom: 'ml',
             purchasePriceIdr: 28,
-            lastPurchaseUnitCost: '28.0000',
-            minStock: '1200.0000',
-            initialStock: '150000.0000',
+            lastPurchaseUnitCost: 28,
+            minStock: 1200,
+            initialStock: 150000,
           },
           {
             sku: 'ING-MLB-SKM',
@@ -850,9 +839,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 24,
-            lastPurchaseUnitCost: '24.0000',
-            minStock: '1000.0000',
-            initialStock: '120000.0000',
+            lastPurchaseUnitCost: 24,
+            minStock: 1000,
+            initialStock: 120000,
           },
           {
             sku: 'ING-MLB-CUP16',
@@ -860,9 +849,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'packaging',
             uom: 'pcs',
             purchasePriceIdr: 800,
-            lastPurchaseUnitCost: '800.0000',
-            minStock: '100.0000',
-            initialStock: '20000.0000',
+            lastPurchaseUnitCost: 800,
+            minStock: 100,
+            initialStock: 20000,
           },
         ],
         products: [
@@ -910,7 +899,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Kudapan Tradisional',
             sellingPriceIdr: 15000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
           {
             sku: 'PRD-MLB-SNGKNG',
@@ -918,7 +907,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Kudapan Tradisional',
             sellingPriceIdr: 14000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
         ],
       },
@@ -963,9 +952,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'coffee_bean',
             uom: 'gram',
             purchasePriceIdr: 260,
-            lastPurchaseUnitCost: '260.0000',
-            minStock: '1000.0000',
-            initialStock: '150000.0000',
+            lastPurchaseUnitCost: 260,
+            minStock: 1000,
+            initialStock: 150000,
           },
           {
             sku: 'ING-PRW-UHT',
@@ -973,9 +962,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 20,
-            lastPurchaseUnitCost: '20.0000',
-            minStock: '4000.0000',
-            initialStock: '350000.0000',
+            lastPurchaseUnitCost: 20,
+            minStock: 4000,
+            initialStock: 350000,
           },
           {
             sku: 'ING-PRW-HZL',
@@ -983,9 +972,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'syrup',
             uom: 'ml',
             purchasePriceIdr: 90,
-            lastPurchaseUnitCost: '90.0000',
-            minStock: '500.0000',
-            initialStock: '80000.0000',
+            lastPurchaseUnitCost: 90,
+            minStock: 500,
+            initialStock: 80000,
           },
           {
             sku: 'ING-PRW-TEA',
@@ -993,9 +982,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'other',
             uom: 'gram',
             purchasePriceIdr: 100,
-            lastPurchaseUnitCost: '100.0000',
-            minStock: '300.0000',
-            initialStock: '50000.0000',
+            lastPurchaseUnitCost: 100,
+            minStock: 300,
+            initialStock: 50000,
           },
           {
             sku: 'ING-PRW-CUP16',
@@ -1003,9 +992,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'packaging',
             uom: 'pcs',
             purchasePriceIdr: 850,
-            lastPurchaseUnitCost: '850.0000',
-            minStock: '100.0000',
-            initialStock: '20000.0000',
+            lastPurchaseUnitCost: 850,
+            minStock: 100,
+            initialStock: 20000,
           },
         ],
         products: [
@@ -1051,7 +1040,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Bakery & Snack',
             sellingPriceIdr: 18000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
           {
             sku: 'PRD-PRW-TART',
@@ -1059,7 +1048,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Bakery & Snack',
             sellingPriceIdr: 22000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
         ],
       },
@@ -1068,9 +1057,6 @@ export const SEED_DATA: SeedOrganization[] = [
 
   // ==========================================
   // ORGANISASI 4: Nusa Rasa Hospitality (Bali)
-  // Owner 4: I Made Sukadana
-  // Outlet 7: Nusa Rasa - Ubud
-  // Outlet 8: Nusa Rasa - Canggu
   // ==========================================
   {
     owner: {
@@ -1138,9 +1124,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'coffee_bean',
             uom: 'gram',
             purchasePriceIdr: 310,
-            lastPurchaseUnitCost: '310.0000',
-            minStock: '1200.0000',
-            initialStock: '160000.0000',
+            lastPurchaseUnitCost: 310,
+            minStock: 1200,
+            initialStock: 160000,
           },
           {
             sku: 'ING-UBD-COCO',
@@ -1148,9 +1134,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 30,
-            lastPurchaseUnitCost: '30.0000',
-            minStock: '3000.0000',
-            initialStock: '350000.0000',
+            lastPurchaseUnitCost: 30,
+            minStock: 3000,
+            initialStock: 350000,
           },
           {
             sku: 'ING-UBD-TRMRC',
@@ -1158,9 +1144,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'flavor_powder',
             uom: 'gram',
             purchasePriceIdr: 220,
-            lastPurchaseUnitCost: '220.0000',
-            minStock: '300.0000',
-            initialStock: '50000.0000',
+            lastPurchaseUnitCost: 220,
+            minStock: 300,
+            initialStock: 50000,
           },
           {
             sku: 'ING-UBD-TEA',
@@ -1168,9 +1154,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'other',
             uom: 'gram',
             purchasePriceIdr: 160,
-            lastPurchaseUnitCost: '160.0000',
-            minStock: '200.0000',
-            initialStock: '40000.0000',
+            lastPurchaseUnitCost: 160,
+            minStock: 200,
+            initialStock: 40000,
           },
           {
             sku: 'ING-UBD-CUP16',
@@ -1178,9 +1164,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'packaging',
             uom: 'pcs',
             purchasePriceIdr: 1200,
-            lastPurchaseUnitCost: '1200.0000',
-            minStock: '100.0000',
-            initialStock: '20000.0000',
+            lastPurchaseUnitCost: 1200,
+            minStock: 100,
+            initialStock: 20000,
           },
         ],
         products: [
@@ -1225,7 +1211,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Healthy Brunch',
             sellingPriceIdr: 45000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
           {
             sku: 'PRD-UBD-TOAST',
@@ -1233,7 +1219,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Healthy Brunch',
             sellingPriceIdr: 40000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
         ],
       },
@@ -1278,9 +1264,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'coffee_bean',
             uom: 'gram',
             purchasePriceIdr: 330,
-            lastPurchaseUnitCost: '330.0000',
-            minStock: '1200.0000',
-            initialStock: '180000.0000',
+            lastPurchaseUnitCost: 330,
+            minStock: 1200,
+            initialStock: 180000,
           },
           {
             sku: 'ING-CGU-OAT',
@@ -1288,9 +1274,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'dairy',
             uom: 'ml',
             purchasePriceIdr: 45,
-            lastPurchaseUnitCost: '45.0000',
-            minStock: '4000.0000',
-            initialStock: '400000.0000',
+            lastPurchaseUnitCost: 45,
+            minStock: 4000,
+            initialStock: 400000,
           },
           {
             sku: 'ING-CGU-CHC',
@@ -1298,9 +1284,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'flavor_powder',
             uom: 'gram',
             purchasePriceIdr: 250,
-            lastPurchaseUnitCost: '250.0000',
-            minStock: '400.0000',
-            initialStock: '60000.0000',
+            lastPurchaseUnitCost: 250,
+            minStock: 400,
+            initialStock: 60000,
           },
           {
             sku: 'ING-CGU-CRM',
@@ -1308,9 +1294,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'syrup',
             uom: 'ml',
             purchasePriceIdr: 115,
-            lastPurchaseUnitCost: '115.0000',
-            minStock: '500.0000',
-            initialStock: '80000.0000',
+            lastPurchaseUnitCost: 115,
+            minStock: 500,
+            initialStock: 80000,
           },
           {
             sku: 'ING-CGU-CUP16',
@@ -1318,9 +1304,9 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'packaging',
             uom: 'pcs',
             purchasePriceIdr: 1100,
-            lastPurchaseUnitCost: '1100.0000',
-            minStock: '100.0000',
-            initialStock: '20000.0000',
+            lastPurchaseUnitCost: 1100,
+            minStock: 100,
+            initialStock: 20000,
           },
         ],
         products: [
@@ -1366,7 +1352,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Coastal Bakery',
             sellingPriceIdr: 30000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
           {
             sku: 'PRD-CGU-BGEL',
@@ -1374,7 +1360,7 @@ export const SEED_DATA: SeedOrganization[] = [
             category: 'Coastal Bakery',
             sellingPriceIdr: 48000,
             kind: 'finished_good',
-            initialStock: '500.0000',
+            initialStock: 500,
           },
         ],
       },
@@ -1422,14 +1408,7 @@ function addDailyMetric(
   map.set(key, existing);
 }
 
-export const seed = async () => {
-  if (env.NODE_ENV === 'production' || !env.SEED_DEMO) {
-    logger.warn('Seed demo dinonaktifkan di environment production atau ketika SEED_DEMO=false.');
-    return;
-  }
-
-  logger.info('Memulai seed database PostgreSQL (8 Outlet, 4 Org Owner, 8 Outlet Owner, 16 Karyawan, dan data operasional)...');
-
+export async function runSeed(db: DrizzleD1Database<typeof schema>) {
   const checkEmail = 'owner1@teratur.id';
   const [existingUser] = await db
     .select()
@@ -1438,8 +1417,10 @@ export const seed = async () => {
     .limit(1);
 
   if (existingUser) {
-    logger.info({ email: checkEmail }, 'Data seed sudah ada, melewati proses insert.');
-    return;
+    return {
+      skipped: true,
+      message: `Data seed sudah ada (${checkEmail}), melewati proses insert.`,
+    };
   }
 
   const defaultPasswordHash = await hashPassword('password123');
@@ -1454,791 +1435,768 @@ export const seed = async () => {
   const twoDaysAgoAt = new Date(now.getTime() - 48 * 3600 * 1000);
   const oneYearLater = new Date(now.getTime() + 365 * 24 * 3600 * 1000);
 
-  // Periode payroll bulan sebelumnya
   const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
   const payrollPeriodStart = getWitaDateString(prevMonthDate);
   const payrollPeriodEnd = getWitaDateString(prevMonthEnd);
 
-  await db.transaction(async (tx) => {
-    let totalOutlets = 0;
-    let totalOutletOwners = 0;
-    let totalStaff = 0;
-    let totalProducts = 0;
-    let totalIngredients = 0;
-    let totalSales = 0;
+  let totalOutlets = 0;
+  let totalOutletOwners = 0;
+  let totalStaff = 0;
+  let totalProducts = 0;
+  let totalIngredients = 0;
+  let totalSales = 0;
 
-    for (const orgData of SEED_DATA) {
-      // 1. Insert Organization Owner User
-      const [ownerUser] = await tx
+  for (const orgData of SEED_DATA) {
+    // 1. Insert Organization Owner User
+    const [ownerUser] = await db
+      .insert(users)
+      .values({
+        fullName: orgData.owner.fullName,
+        email: orgData.owner.email,
+        phone: orgData.owner.phone,
+        passwordHash: defaultPasswordHash,
+        jobTitle: orgData.owner.jobTitle,
+        status: 'active',
+        emailVerifiedAt: now,
+      })
+      .returning();
+
+    // 2. Insert Organization
+    const [org] = await db
+      .insert(organizations)
+      .values({
+        name: orgData.organization.name,
+        country: orgData.organization.country,
+        province: orgData.organization.province,
+        city: orgData.organization.city,
+        registerBusinessType: orgData.organization.registerBusinessType,
+        acceptedTermsAt: now,
+      })
+      .returning();
+
+    await db.insert(notificationPreferences).values({
+      userId: ownerUser!.id,
+      organizationId: org!.id,
+    });
+
+    // 3. Insert Subscription
+    await db.insert(subscriptions).values({
+      organizationId: org!.id,
+      planCode: orgData.subscription.planCode,
+      status: 'active',
+      outletLimit: orgData.subscription.outletLimit,
+      currentPeriodEnd: oneYearLater,
+    });
+
+    // 4. Insert Suppliers
+    const [supplier] = await db
+      .insert(suppliers)
+      .values({
+        organizationId: org!.id,
+        name: orgData.supplier.name,
+        phone: orgData.supplier.phone,
+        email: orgData.supplier.email,
+        notes: orgData.supplier.notes,
+      })
+      .returning();
+
+    await db.insert(suppliers).values({
+      organizationId: org!.id,
+      name: `Mitra Kemasan & Dairy ${orgData.organization.city}`,
+      phone: '08110000999',
+      email: `kemasan@${orgData.organization.name.toLowerCase().replace(/\s+/g, '')}.id`,
+      notes: 'Supplier pendukung kemasan cup, botol, dan produk dairy',
+    });
+
+    let firstOutletId: string | null = null;
+    const dailyMetricsMap = new Map<string, DailyMetricBucket>();
+    const orgWarehouses: Array<{
+      outletId: string;
+      warehouseId: string;
+      outletOwnerUserId: string;
+      firstIng?: { id: string; uom: SeedIngredient['uom']; unitCost: number };
+    }> = [];
+
+    // 5. Process each outlet
+    for (const outletData of orgData.outlets) {
+      const [outlet] = await db
+        .insert(outlets)
+        .values({
+          organizationId: org!.id,
+          name: outletData.name,
+          businessType: outletData.businessType,
+          address: outletData.address,
+          city: outletData.city,
+          phone: outletData.phone,
+          isActive: true,
+        })
+        .returning();
+
+      totalOutlets++;
+      if (!firstOutletId) {
+        firstOutletId = outlet!.id;
+      }
+
+      const [warehouse] = await db
+        .insert(warehouses)
+        .values({
+          organizationId: org!.id,
+          outletId: outlet!.id,
+          name: outletData.warehouseName,
+          code: outletData.warehouseCode,
+          isDefault: true,
+        })
+        .returning();
+
+      const [outletOwnerUser] = await db
         .insert(users)
         .values({
-          fullName: orgData.owner.fullName,
-          email: orgData.owner.email,
-          phone: orgData.owner.phone,
+          fullName: outletData.owner.fullName,
+          email: outletData.owner.email,
+          phone: outletData.owner.phone,
           passwordHash: defaultPasswordHash,
-          jobTitle: orgData.owner.jobTitle,
+          jobTitle: outletData.owner.jobTitle,
           status: 'active',
           emailVerifiedAt: now,
         })
         .returning();
 
-      // 2. Insert Organization
-      const [org] = await tx
-        .insert(organizations)
-        .values({
-          name: orgData.organization.name,
-          country: orgData.organization.country,
-          province: orgData.organization.province,
-          city: orgData.organization.city,
-          registerBusinessType: orgData.organization.registerBusinessType,
-          acceptedTermsAt: now,
-        })
-        .returning();
+      await db.insert(organizationMembers).values({
+        organizationId: org!.id,
+        userId: outletOwnerUser!.id,
+        orgRole: 'owner',
+        defaultOutletId: outlet!.id,
+      });
 
-      await tx.insert(notificationPreferences).values({
-        userId: ownerUser!.id,
+      await db.insert(notificationPreferences).values({
+        userId: outletOwnerUser!.id,
         organizationId: org!.id,
       });
 
-      // 3. Insert Subscription
-      await tx.insert(subscriptions).values({
-        organizationId: org!.id,
-        planCode: orgData.subscription.planCode,
-        status: 'active',
-        outletLimit: orgData.subscription.outletLimit,
-        currentPeriodEnd: oneYearLater,
-      });
+      totalOutletOwners++;
 
-      // 4. Insert Suppliers (utama + pendukung)
-      const [supplier] = await tx
-        .insert(suppliers)
-        .values({
-          organizationId: org!.id,
-          name: orgData.supplier.name,
-          phone: orgData.supplier.phone,
-          email: orgData.supplier.email,
-          notes: orgData.supplier.notes,
-        })
-        .returning();
-
-      await tx.insert(suppliers).values({
-        organizationId: org!.id,
-        name: `Mitra Kemasan & Dairy ${orgData.organization.city}`,
-        phone: '08110000999',
-        email: `kemasan@${orgData.organization.name.toLowerCase().replace(/\s+/g, '')}.id`,
-        notes: 'Supplier pendukung kemasan cup, botol, dan produk dairy',
-      });
-
-      let firstOutletId: string | null = null;
-      const dailyMetricsMap = new Map<string, DailyMetricBucket>();
-      const orgWarehouses: Array<{
-        outletId: string;
-        warehouseId: string;
-        outletOwnerUserId: string;
-        firstIng?: { id: string; uom: SeedIngredient['uom']; unitCost: string };
-      }> = [];
-
-      // 5. Process each outlet
-      for (const outletData of orgData.outlets) {
-        // 5a. Insert Outlet
-        const [outlet] = await tx
-          .insert(outlets)
-          .values({
-            organizationId: org!.id,
-            name: outletData.name,
-            businessType: outletData.businessType,
-            address: outletData.address,
-            city: outletData.city,
-            phone: outletData.phone,
-            isActive: true,
-          })
-          .returning();
-
-        totalOutlets++;
-        if (!firstOutletId) {
-          firstOutletId = outlet!.id;
-        }
-
-        // 5b. Insert Warehouse for Outlet
-        const [warehouse] = await tx
-          .insert(warehouses)
-          .values({
-            organizationId: org!.id,
-            outletId: outlet!.id,
-            name: outletData.warehouseName,
-            code: outletData.warehouseCode,
-            isDefault: true,
-          })
-          .returning();
-
-        // 5c. Insert Outlet Owner User & link to Organization with defaultOutletId = outlet.id
-        const [outletOwnerUser] = await tx
+      const insertedStaff: Array<{ staffId: string; userId: string; role: SeedStaff['staffRole'] }> = [];
+      for (const staffMember of outletData.staff) {
+        const [staffUser] = await db
           .insert(users)
           .values({
-            fullName: outletData.owner.fullName,
-            email: outletData.owner.email,
-            phone: outletData.owner.phone,
+            fullName: staffMember.name,
+            email: staffMember.email,
+            phone: staffMember.phone,
             passwordHash: defaultPasswordHash,
-            jobTitle: outletData.owner.jobTitle,
+            jobTitle: `${staffMember.staffRole.toUpperCase()} - ${outletData.name}`,
             status: 'active',
             emailVerifiedAt: now,
           })
           .returning();
 
-        await tx.insert(organizationMembers).values({
+        await db.insert(organizationMembers).values({
           organizationId: org!.id,
-          userId: outletOwnerUser!.id,
-          orgRole: 'owner',
+          userId: staffUser!.id,
+          orgRole: 'staff',
           defaultOutletId: outlet!.id,
         });
 
-        await tx.insert(notificationPreferences).values({
-          userId: outletOwnerUser!.id,
+        await db.insert(notificationPreferences).values({
+          userId: staffUser!.id,
           organizationId: org!.id,
         });
 
-        totalOutletOwners++;
-
-        // 5d. Insert Staff Users, Organization Members, Staff records, and Payroll Stubs
-        const insertedStaff: Array<{ staffId: string; userId: string; role: SeedStaff['staffRole'] }> = [];
-        for (const staffMember of outletData.staff) {
-          const [staffUser] = await tx
-            .insert(users)
-            .values({
-              fullName: staffMember.name,
-              email: staffMember.email,
-              phone: staffMember.phone,
-              passwordHash: defaultPasswordHash,
-              jobTitle: `${staffMember.staffRole.toUpperCase()} - ${outletData.name}`,
-              status: 'active',
-              emailVerifiedAt: now,
-            })
-            .returning();
-
-          await tx.insert(organizationMembers).values({
-            organizationId: org!.id,
-            userId: staffUser!.id,
-            orgRole: 'staff',
-            defaultOutletId: outlet!.id,
-          });
-
-          await tx.insert(notificationPreferences).values({
-            userId: staffUser!.id,
-            organizationId: org!.id,
-          });
-
-          const [staffRecord] = await tx
-            .insert(staff)
-            .values({
-              organizationId: org!.id,
-              outletId: outlet!.id,
-              userId: staffUser!.id,
-              name: staffMember.name,
-              staffRole: staffMember.staffRole,
-              phone: staffMember.phone,
-              email: staffMember.email,
-              employmentType: 'full_time',
-              joinedOn: '2026-01-01',
-              baseSalaryIdr: staffMember.salary,
-              allowanceIdr: staffMember.allowance,
-              currentShiftLabel: staffMember.shift,
-              isActive: true,
-            })
-            .returning();
-
-          await tx.insert(payrollStubs).values({
+        const [staffRecord] = await db
+          .insert(staff)
+          .values({
             organizationId: org!.id,
             outletId: outlet!.id,
-            staffId: staffRecord!.id,
-            periodStart: payrollPeriodStart,
-            periodEnd: payrollPeriodEnd,
-            baseSalaryIdr: staffMember.salary,
-            bonusIdr: staffMember.allowance,
-            deductionsIdr: 0,
-            totalNetIdr: staffMember.salary + staffMember.allowance,
-            notes: `Gaji & tunjangan ${outletData.name}`,
-          });
-
-          insertedStaff.push({
-            staffId: staffRecord!.id,
             userId: staffUser!.id,
-            role: staffMember.staffRole,
-          });
-          totalStaff++;
+            name: staffMember.name,
+            staffRole: staffMember.staffRole,
+            phone: staffMember.phone,
+            email: staffMember.email,
+            employmentType: 'full_time',
+            joinedOn: '2026-01-01',
+            baseSalaryIdr: staffMember.salary,
+            allowanceIdr: staffMember.allowance,
+            currentShiftLabel: staffMember.shift,
+            isActive: true,
+          })
+          .returning();
+
+        await db.insert(payrollStubs).values({
+          organizationId: org!.id,
+          outletId: outlet!.id,
+          staffId: staffRecord!.id,
+          periodStart: payrollPeriodStart,
+          periodEnd: payrollPeriodEnd,
+          baseSalaryIdr: staffMember.salary,
+          bonusIdr: staffMember.allowance,
+          deductionsIdr: 0,
+          totalNetIdr: staffMember.salary + staffMember.allowance,
+          notes: `Gaji & tunjangan ${outletData.name}`,
+        });
+
+        insertedStaff.push({
+          staffId: staffRecord!.id,
+          userId: staffUser!.id,
+          role: staffMember.staffRole,
+        });
+        totalStaff++;
+      }
+
+      const cashier = insertedStaff.find((s) => s.role === 'cashier') ?? insertedStaff[0]!;
+      const barista = insertedStaff.find((s) => s.role === 'barista') ?? insertedStaff[0]!;
+
+      const ingredientBySku = new Map<string, { id: string; unitCost: number; uom: SeedIngredient['uom'] }>();
+      let firstIngInfo: { id: string; uom: SeedIngredient['uom']; unitCost: number } | undefined;
+
+      for (const ing of outletData.ingredients) {
+        const [insertedIng] = await db
+          .insert(ingredients)
+          .values({
+            organizationId: org!.id,
+            sku: ing.sku,
+            name: ing.name,
+            category: ing.category,
+            uom: ing.uom,
+            purchasePriceIdr: ing.purchasePriceIdr,
+            lastPurchaseUnitCost: ing.lastPurchaseUnitCost,
+            minStock: ing.minStock,
+            supplierId: supplier!.id,
+            supplierName: supplier!.name,
+            isActive: true,
+          })
+          .returning();
+
+        totalIngredients++;
+        ingredientBySku.set(ing.sku, {
+          id: insertedIng!.id,
+          unitCost: ing.lastPurchaseUnitCost,
+          uom: ing.uom,
+        });
+        if (!firstIngInfo) {
+          firstIngInfo = {
+            id: insertedIng!.id,
+            uom: ing.uom,
+            unitCost: ing.lastPurchaseUnitCost,
+          };
         }
 
-        const cashier = insertedStaff.find((s) => s.role === 'cashier') ?? insertedStaff[0]!;
-        const barista = insertedStaff.find((s) => s.role === 'barista') ?? insertedStaff[0]!;
+        await db.insert(inventoryBalances).values({
+          organizationId: org!.id,
+          outletId: outlet!.id,
+          warehouseId: warehouse!.id,
+          itemType: 'ingredient',
+          itemId: insertedIng!.id,
+          qtyOnHand: ing.initialStock,
+          qtyReserved: 0,
+          avgUnitCost: ing.lastPurchaseUnitCost,
+        });
 
-        // 5e. Insert Ingredients, Inventory Balances, and Initial Stock Movements
-        const ingredientBySku = new Map<string, { id: string; unitCost: number; uom: SeedIngredient['uom'] }>();
-        let firstIngInfo: { id: string; uom: SeedIngredient['uom']; unitCost: string } | undefined;
+        await db.insert(stockMovements).values({
+          organizationId: org!.id,
+          outletId: outlet!.id,
+          warehouseId: warehouse!.id,
+          itemType: 'ingredient',
+          itemId: insertedIng!.id,
+          type: 'purchase_in',
+          qty: ing.initialStock,
+          unitCost: ing.lastPurchaseUnitCost,
+          amountIdr: Math.round(ing.initialStock * ing.lastPurchaseUnitCost),
+          refType: 'seed_initial',
+          refId: warehouse!.id,
+          notes: 'Stok awal bahan baku (seed)',
+          actorUserId: outletOwnerUser!.id,
+          occurredAt: twoDaysAgoAt,
+        });
+      }
 
-        for (const ing of outletData.ingredients) {
-          const [insertedIng] = await tx
-            .insert(ingredients)
-            .values({
-              organizationId: org!.id,
-              sku: ing.sku,
-              name: ing.name,
-              category: ing.category,
-              uom: ing.uom,
-              purchasePriceIdr: ing.purchasePriceIdr,
-              lastPurchaseUnitCost: ing.lastPurchaseUnitCost,
-              minStock: ing.minStock,
-              supplierId: supplier!.id,
-              supplierName: supplier!.name,
-              isActive: true,
-            })
-            .returning();
+      orgWarehouses.push({
+        outletId: outlet!.id,
+        warehouseId: warehouse!.id,
+        outletOwnerUserId: outletOwnerUser!.id,
+        ...(firstIngInfo ? { firstIng: firstIngInfo } : {}),
+      });
 
-          totalIngredients++;
-          ingredientBySku.set(ing.sku, {
-            id: insertedIng!.id,
-            unitCost: Number(ing.lastPurchaseUnitCost),
-            uom: ing.uom,
-          });
-          if (!firstIngInfo) {
-            firstIngInfo = {
-              id: insertedIng!.id,
-              uom: ing.uom,
-              unitCost: ing.lastPurchaseUnitCost,
-            };
-          }
+      const seededProducts: Array<{
+        id: string;
+        name: string;
+        sellingPriceIdr: number;
+        unitCogsIdr: number;
+        kind: SeedProduct['kind'];
+      }> = [];
 
-          await tx.insert(inventoryBalances).values({
+      for (const prod of outletData.products) {
+        const [insertedProd] = await db
+          .insert(products)
+          .values({
+            organizationId: org!.id,
+            sku: prod.sku,
+            name: prod.name,
+            category: prod.category,
+            sellingPriceIdr: prod.sellingPriceIdr,
+            kind: prod.kind,
+            isActive: true,
+          })
+          .returning();
+
+        totalProducts++;
+        let unitCogsIdr = Math.round(prod.sellingPriceIdr * 0.45);
+
+        if (prod.kind === 'finished_good' && prod.initialStock !== undefined) {
+          await db.insert(inventoryBalances).values({
             organizationId: org!.id,
             outletId: outlet!.id,
             warehouseId: warehouse!.id,
-            itemType: 'ingredient',
-            itemId: insertedIng!.id,
-            qtyOnHand: ing.initialStock,
-            qtyReserved: '0.0000',
-            avgUnitCost: ing.lastPurchaseUnitCost,
+            itemType: 'finished_good',
+            itemId: insertedProd!.id,
+            qtyOnHand: prod.initialStock,
+            qtyReserved: 0,
+            avgUnitCost: unitCogsIdr,
           });
 
-          await tx.insert(stockMovements).values({
+          await db.insert(stockMovements).values({
             organizationId: org!.id,
             outletId: outlet!.id,
             warehouseId: warehouse!.id,
-            itemType: 'ingredient',
-            itemId: insertedIng!.id,
+            itemType: 'finished_good',
+            itemId: insertedProd!.id,
             type: 'purchase_in',
-            qty: ing.initialStock,
-            unitCost: ing.lastPurchaseUnitCost,
-            amountIdr: Math.round(Number(ing.initialStock) * Number(ing.lastPurchaseUnitCost)),
+            qty: prod.initialStock,
+            unitCost: unitCogsIdr,
+            amountIdr: Math.round(prod.initialStock * unitCogsIdr),
             refType: 'seed_initial',
             refId: warehouse!.id,
-            notes: 'Stok awal bahan baku (seed)',
+            notes: 'Stok awal produk jadi (seed)',
             actorUserId: outletOwnerUser!.id,
             occurredAt: twoDaysAgoAt,
           });
         }
 
-        orgWarehouses.push({
-          outletId: outlet!.id,
-          warehouseId: warehouse!.id,
-          outletOwnerUserId: outletOwnerUser!.id,
-          ...(firstIngInfo ? { firstIng: firstIngInfo } : {}),
-        });
+        if (prod.recipe && prod.recipe.length > 0) {
+          let computedCogs = 0;
+          await db.insert(recipeLines).values(
+            prod.recipe.map((line, index) => {
+              const ingInfo = ingredientBySku.get(line.ingredientSku);
+              if (!ingInfo) {
+                throw new Error(`Ingredient SKU tidak ditemukan: ${line.ingredientSku}`);
+              }
+              computedCogs += line.qty * ingInfo.unitCost;
+              return {
+                organizationId: org!.id,
+                productId: insertedProd!.id,
+                componentType: 'ingredient' as const,
+                componentId: ingInfo.id,
+                qty: line.qty,
+                sortOrder: index,
+              };
+            })
+          );
+          unitCogsIdr = Math.round(computedCogs);
+        }
 
-        // 5f. Insert Products, Recipe Lines, and Inventory Balances for finished goods
-        const seededProducts: Array<{
-          id: string;
-          name: string;
-          sellingPriceIdr: number;
+        seededProducts.push({
+          id: insertedProd!.id,
+          name: prod.name,
+          sellingPriceIdr: prod.sellingPriceIdr,
+          unitCogsIdr,
+          kind: prod.kind,
+        });
+      }
+
+      const [morningShift] = await db
+        .insert(cashShifts)
+        .values({
+          organizationId: org!.id,
+          outletId: outlet!.id,
+          staffId: cashier.staffId,
+          openedByUserId: cashier.userId,
+          shiftName: 'morning',
+          startingCashIdr: 500000,
+          cashSalesIdr: 120000,
+          qrisSalesIdr: 180000,
+          actualPhysicalCashIdr: 620000,
+          differenceIdr: 0,
+          notes: 'Shift pagi selesai seimbang',
+          status: 'balanced',
+          openedAt: yesterdayMorning,
+          closedAt: yesterdayEvening,
+        })
+        .returning();
+
+      await db.insert(cashShifts).values({
+        organizationId: org!.id,
+        outletId: outlet!.id,
+        staffId: barista.staffId,
+        openedByUserId: barista.userId,
+        shiftName: 'evening',
+        startingCashIdr: 500000,
+        cashSalesIdr: 95000,
+        qrisSalesIdr: 210000,
+        actualPhysicalCashIdr: 595000,
+        differenceIdr: 0,
+        notes: 'Shift sore selesai seimbang',
+        status: 'balanced',
+        openedAt: yesterdayEvening,
+        closedAt: new Date(yesterdayEvening.getTime() + 6 * 3600 * 1000),
+      });
+
+      const sampleSalesSpecs: Array<{
+        dateStr: string;
+        soldAt: Date;
+        orderType: 'dine_in' | 'takeaway' | 'delivery';
+        paymentMethod: 'qris' | 'cash' | 'debit';
+        customerName: string;
+        items: Array<{ prodIndex: number; qty: number }>;
+        shiftId: string | null;
+      }> = [
+        {
+          dateStr: twoDaysAgoStr,
+          soldAt: twoDaysAgoAt,
+          orderType: 'dine_in',
+          paymentMethod: 'qris',
+          customerName: 'Andi Wijaya',
+          items: [
+            { prodIndex: 0, qty: 2 },
+            { prodIndex: 3, qty: 1 },
+          ],
+          shiftId: null,
+        },
+        {
+          dateStr: yesterdayStr,
+          soldAt: yesterdayMorning,
+          orderType: 'takeaway',
+          paymentMethod: 'cash',
+          customerName: 'Siti Aminah',
+          items: [
+            { prodIndex: 1, qty: 1 },
+            { prodIndex: 4, qty: 2 },
+          ],
+          shiftId: morningShift!.id,
+        },
+        {
+          dateStr: yesterdayStr,
+          soldAt: yesterdayEvening,
+          orderType: 'dine_in',
+          paymentMethod: 'qris',
+          customerName: 'Budi Hartono',
+          items: [
+            { prodIndex: 2, qty: 3 },
+            { prodIndex: 3, qty: 2 },
+          ],
+          shiftId: morningShift!.id,
+        },
+        {
+          dateStr: todayStr,
+          soldAt: now,
+          orderType: 'delivery',
+          paymentMethod: 'debit',
+          customerName: 'Citra Kirana',
+          items: [
+            { prodIndex: 0, qty: 2 },
+            { prodIndex: 2, qty: 1 },
+            { prodIndex: 4, qty: 1 },
+          ],
+          shiftId: null,
+        },
+      ];
+
+      const notaSeqByDate = new Map<string, number>();
+      for (const spec of sampleSalesSpecs) {
+        const yyyymmdd = spec.dateStr.replace(/-/g, '');
+        const seq = (notaSeqByDate.get(yyyymmdd) ?? 0) + 1;
+        notaSeqByDate.set(yyyymmdd, seq);
+        const noNota = `INV/${yyyymmdd}/${String(seq).padStart(3, '0')}`;
+
+        let subtotalIdr = 0;
+        let totalCogsIdr = 0;
+        const itemsToInsert: Array<{
+          productId: string;
+          nameSnapshot: string;
+          qty: number;
+          unitPriceIdr: number;
+          lineTotalIdr: number;
           unitCogsIdr: number;
-          kind: SeedProduct['kind'];
+          lineCogsIdr: number;
         }> = [];
 
-        for (const prod of outletData.products) {
-          const [insertedProd] = await tx
-            .insert(products)
-            .values({
-              organizationId: org!.id,
-              sku: prod.sku,
-              name: prod.name,
-              category: prod.category,
-              sellingPriceIdr: prod.sellingPriceIdr,
-              kind: prod.kind,
-              isActive: true,
-            })
-            .returning();
-
-          totalProducts++;
-          let unitCogsIdr = Math.round(prod.sellingPriceIdr * 0.45);
-
-          if (prod.kind === 'finished_good' && prod.initialStock) {
-            const avgCostStr = unitCogsIdr.toFixed(4);
-            await tx.insert(inventoryBalances).values({
-              organizationId: org!.id,
-              outletId: outlet!.id,
-              warehouseId: warehouse!.id,
-              itemType: 'finished_good',
-              itemId: insertedProd!.id,
-              qtyOnHand: prod.initialStock,
-              qtyReserved: '0.0000',
-              avgUnitCost: avgCostStr,
-            });
-
-            await tx.insert(stockMovements).values({
-              organizationId: org!.id,
-              outletId: outlet!.id,
-              warehouseId: warehouse!.id,
-              itemType: 'finished_good',
-              itemId: insertedProd!.id,
-              type: 'purchase_in',
-              qty: prod.initialStock,
-              unitCost: avgCostStr,
-              amountIdr: Math.round(Number(prod.initialStock) * unitCogsIdr),
-              refType: 'seed_initial',
-              refId: warehouse!.id,
-              notes: 'Stok awal produk jadi (seed)',
-              actorUserId: outletOwnerUser!.id,
-              occurredAt: twoDaysAgoAt,
-            });
-          }
-
-          if (prod.recipe && prod.recipe.length > 0) {
-            let computedCogs = 0;
-            await tx.insert(recipeLines).values(
-              prod.recipe.map((line, index) => {
-                const ingInfo = ingredientBySku.get(line.ingredientSku);
-                if (!ingInfo) {
-                  throw new Error(`Ingredient SKU tidak ditemukan: ${line.ingredientSku}`);
-                }
-                computedCogs += line.qty * ingInfo.unitCost;
-                return {
-                  organizationId: org!.id,
-                  productId: insertedProd!.id,
-                  componentType: 'ingredient' as const,
-                  componentId: ingInfo.id,
-                  qty: line.qty.toFixed(4),
-                  sortOrder: index,
-                };
-              })
-            );
-            unitCogsIdr = Math.round(computedCogs);
-          }
-
-          seededProducts.push({
-            id: insertedProd!.id,
-            name: prod.name,
-            sellingPriceIdr: prod.sellingPriceIdr,
-            unitCogsIdr,
-            kind: prod.kind,
+        for (const itemSpec of spec.items) {
+          const p = seededProducts[itemSpec.prodIndex];
+          if (!p) continue;
+          const lineTotalIdr = p.sellingPriceIdr * itemSpec.qty;
+          const lineCogsIdr = p.unitCogsIdr * itemSpec.qty;
+          subtotalIdr += lineTotalIdr;
+          totalCogsIdr += lineCogsIdr;
+          itemsToInsert.push({
+            productId: p.id,
+            nameSnapshot: p.name,
+            qty: itemSpec.qty,
+            unitPriceIdr: p.sellingPriceIdr,
+            lineTotalIdr,
+            unitCogsIdr: p.unitCogsIdr,
+            lineCogsIdr,
           });
         }
 
-        // 5g. Insert Historical Closed Cash Shifts (agar POS bisa langsung tes Buka Shift baru)
-        const [morningShift] = await tx
-          .insert(cashShifts)
+        const saleId = crypto.randomUUID();
+        await db.insert(sales).values({
+          id: saleId,
+          organizationId: org!.id,
+          outletId: outlet!.id,
+          warehouseId: warehouse!.id,
+          noNota,
+          soldAt: spec.soldAt,
+          cashierUserId: cashier.userId,
+          cashierStaffId: cashier.staffId,
+          cashShiftId: spec.shiftId,
+          orderType: spec.orderType,
+          paymentMethod: spec.paymentMethod,
+          customerName: spec.customerName,
+          subtotalIdr,
+          discountIdr: 0,
+          taxIdr: 0,
+          totalIdr: subtotalIdr,
+          cogsIdr: totalCogsIdr,
+          status: 'paid',
+        });
+
+        await db.insert(saleItems).values(
+          itemsToInsert.map((item) => ({
+            organizationId: org!.id,
+            saleId,
+            productId: item.productId,
+            nameSnapshot: item.nameSnapshot,
+            qty: item.qty,
+            unitPriceIdr: item.unitPriceIdr,
+            lineTotalIdr: item.lineTotalIdr,
+            unitCogsIdr: item.unitCogsIdr,
+            lineCogsIdr: item.lineCogsIdr,
+          }))
+        );
+
+        addDailyMetric(dailyMetricsMap, org!.id, outlet!.id, spec.dateStr, {
+          omsetNetIdr: subtotalIdr,
+          omsetGrossIdr: subtotalIdr,
+          cogsIdr: totalCogsIdr,
+          trxCount: 1,
+        });
+        totalSales++;
+      }
+
+      for (const [yyyymmdd, lastValue] of notaSeqByDate.entries()) {
+        await db.insert(documentCounters).values({
+          organizationId: org!.id,
+          outletId: outlet!.id,
+          kind: 'sales',
+          yyyymmdd,
+          lastValue,
+        });
+      }
+
+      const expenseSeeds: Array<{
+        date: string;
+        name: string;
+        category: 'utilities' | 'operational' | 'raw_material';
+        qty: number;
+        uom: SeedIngredient['uom'];
+        unitPriceIdr: number;
+        totalIdr: number;
+        paymentMethod: 'bank_transfer' | 'cash' | 'qris';
+        payStatus: 'paid' | 'unpaid';
+        countedInCogs: boolean;
+      }> = [
+        {
+          date: fiveDaysAgoStr,
+          name: `Tagihan Listrik & Air ${outletData.name}`,
+          category: 'utilities',
+          qty: 1,
+          uom: 'bulan',
+          unitPriceIdr: 850000,
+          totalIdr: 850000,
+          paymentMethod: 'bank_transfer',
+          payStatus: 'paid',
+          countedInCogs: false,
+        },
+        {
+          date: yesterdayStr,
+          name: `Internet & Kebersihan Outlet ${outletData.name}`,
+          category: 'operational',
+          qty: 1,
+          uom: 'bulan',
+          unitPriceIdr: 350000,
+          totalIdr: 350000,
+          paymentMethod: 'qris',
+          payStatus: 'paid',
+          countedInCogs: false,
+        },
+        {
+          date: todayStr,
+          name: `Pembelian Bahan Baku Tambahan ${outletData.name}`,
+          category: 'raw_material',
+          qty: 5,
+          uom: 'kg',
+          unitPriceIdr: 180000,
+          totalIdr: 900000,
+          paymentMethod: 'bank_transfer',
+          payStatus: 'unpaid',
+          countedInCogs: true,
+        },
+      ];
+
+      for (const exp of expenseSeeds) {
+        await db.insert(expenses).values({
+          organizationId: org!.id,
+          outletId: outlet!.id,
+          date: exp.date,
+          name: exp.name,
+          category: exp.category,
+          qty: exp.qty,
+          uom: exp.uom,
+          unitPriceIdr: exp.unitPriceIdr,
+          totalIdr: exp.totalIdr,
+          supplierId: supplier!.id,
+          supplierName: supplier!.name,
+          paymentMethod: exp.paymentMethod,
+          payStatus: exp.payStatus,
+          countedInCogs: exp.countedInCogs,
+          inputMethod: 'MANUAL',
+        });
+
+        if (!exp.countedInCogs) {
+          addDailyMetric(dailyMetricsMap, org!.id, outlet!.id, exp.date, {
+            opexIdr: exp.totalIdr,
+          });
+        }
+      }
+
+      if (firstIngInfo) {
+        const wasteQty = firstIngInfo.uom === 'pcs' ? 5 : 100;
+        const lossIdr = Math.round(wasteQty * firstIngInfo.unitCost);
+        const [waste] = await db
+          .insert(wasteLogs)
           .values({
             organizationId: org!.id,
             outletId: outlet!.id,
-            staffId: cashier.staffId,
-            openedByUserId: cashier.userId,
-            shiftName: 'morning',
-            startingCashIdr: 500000,
-            cashSalesIdr: 120000,
-            qrisSalesIdr: 180000,
-            actualPhysicalCashIdr: 620000,
-            differenceIdr: 0,
-            notes: 'Shift pagi selesai seimbang',
-            status: 'balanced',
-            openedAt: yesterdayMorning,
-            closedAt: yesterdayEvening,
+            warehouseId: warehouse!.id,
+            itemType: 'ingredient',
+            itemId: firstIngInfo.id,
+            qty: wasteQty,
+            uom: firstIngInfo.uom,
+            reason: 'trial_fail',
+            lossIdr,
+            actorUserId: barista.userId,
           })
           .returning();
 
-        await tx.insert(cashShifts).values({
+        await db.insert(stockMovements).values({
           organizationId: org!.id,
           outletId: outlet!.id,
-          staffId: barista.staffId,
-          openedByUserId: barista.userId,
-          shiftName: 'evening',
-          startingCashIdr: 500000,
-          cashSalesIdr: 95000,
-          qrisSalesIdr: 210000,
-          actualPhysicalCashIdr: 595000,
-          differenceIdr: 0,
-          notes: 'Shift sore selesai seimbang',
-          status: 'balanced',
-          openedAt: yesterdayEvening,
-          closedAt: new Date(yesterdayEvening.getTime() + 6 * 3600 * 1000),
+          warehouseId: warehouse!.id,
+          itemType: 'ingredient',
+          itemId: firstIngInfo.id,
+          type: 'waste_out',
+          qty: wasteQty,
+          unitCost: firstIngInfo.unitCost,
+          amountIdr: lossIdr,
+          refType: 'waste',
+          refId: waste!.id,
+          notes: 'Trial kalibrasi minuman (seed)',
+          actorUserId: barista.userId,
+          occurredAt: yesterdayMorning,
         });
 
-        // 5h. Insert Sample Historical Sales + Sale Items + Document Counters
-        const sampleSalesSpecs: Array<{
-          dateStr: string;
-          soldAt: Date;
-          orderType: 'dine_in' | 'takeaway' | 'delivery';
-          paymentMethod: 'qris' | 'cash' | 'debit';
-          customerName: string;
-          items: Array<{ prodIndex: number; qty: number }>;
-          shiftId: string | null;
-        }> = [
-          {
-            dateStr: twoDaysAgoStr,
-            soldAt: twoDaysAgoAt,
-            orderType: 'dine_in',
-            paymentMethod: 'qris',
-            customerName: 'Andi Wijaya',
-            items: [
-              { prodIndex: 0, qty: 2 },
-              { prodIndex: 3, qty: 1 },
-            ],
-            shiftId: null,
-          },
-          {
-            dateStr: yesterdayStr,
-            soldAt: yesterdayMorning,
-            orderType: 'takeaway',
-            paymentMethod: 'cash',
-            customerName: 'Siti Aminah',
-            items: [
-              { prodIndex: 1, qty: 1 },
-              { prodIndex: 4, qty: 2 },
-            ],
-            shiftId: morningShift!.id,
-          },
-          {
-            dateStr: yesterdayStr,
-            soldAt: yesterdayEvening,
-            orderType: 'dine_in',
-            paymentMethod: 'qris',
-            customerName: 'Budi Hartono',
-            items: [
-              { prodIndex: 2, qty: 3 },
-              { prodIndex: 3, qty: 2 },
-            ],
-            shiftId: morningShift!.id,
-          },
-          {
-            dateStr: todayStr,
-            soldAt: now,
-            orderType: 'delivery',
-            paymentMethod: 'debit',
-            customerName: 'Citra Kirana',
-            items: [
-              { prodIndex: 0, qty: 2 },
-              { prodIndex: 2, qty: 1 },
-              { prodIndex: 4, qty: 1 },
-            ],
-            shiftId: null,
-          },
-        ];
+        addDailyMetric(dailyMetricsMap, org!.id, outlet!.id, yesterdayStr, {
+          wasteIdr: lossIdr,
+        });
 
-        const notaSeqByDate = new Map<string, number>();
-        for (const spec of sampleSalesSpecs) {
-          const yyyymmdd = spec.dateStr.replace(/-/g, '');
-          const seq = (notaSeqByDate.get(yyyymmdd) ?? 0) + 1;
-          notaSeqByDate.set(yyyymmdd, seq);
-          const noNota = `INV/${yyyymmdd}/${String(seq).padStart(3, '0')}`;
-
-          let subtotalIdr = 0;
-          let totalCogsIdr = 0;
-          const itemsToInsert: Array<{
-            productId: string;
-            nameSnapshot: string;
-            qty: number;
-            unitPriceIdr: number;
-            lineTotalIdr: number;
-            unitCogsIdr: number;
-            lineCogsIdr: number;
-          }> = [];
-
-          for (const itemSpec of spec.items) {
-            const p = seededProducts[itemSpec.prodIndex];
-            if (!p) continue;
-            const lineTotalIdr = p.sellingPriceIdr * itemSpec.qty;
-            const lineCogsIdr = p.unitCogsIdr * itemSpec.qty;
-            subtotalIdr += lineTotalIdr;
-            totalCogsIdr += lineCogsIdr;
-            itemsToInsert.push({
-              productId: p.id,
-              nameSnapshot: p.name,
-              qty: itemSpec.qty,
-              unitPriceIdr: p.sellingPriceIdr,
-              lineTotalIdr,
-              unitCogsIdr: p.unitCogsIdr,
-              lineCogsIdr,
-            });
-          }
-
-          const saleId = crypto.randomUUID();
-          await tx.insert(sales).values({
-            id: saleId,
-            organizationId: org!.id,
-            outletId: outlet!.id,
-            warehouseId: warehouse!.id,
-            noNota,
-            soldAt: spec.soldAt,
-            cashierUserId: cashier.userId,
-            cashierStaffId: cashier.staffId,
-            cashShiftId: spec.shiftId,
-            orderType: spec.orderType,
-            paymentMethod: spec.paymentMethod,
-            customerName: spec.customerName,
-            subtotalIdr,
-            discountIdr: 0,
-            taxIdr: 0,
-            totalIdr: subtotalIdr,
-            cogsIdr: totalCogsIdr,
-            status: 'paid',
-          });
-
-          await tx.insert(saleItems).values(
-            itemsToInsert.map((item) => ({
-              organizationId: org!.id,
-              saleId,
-              productId: item.productId,
-              nameSnapshot: item.nameSnapshot,
-              qty: item.qty.toFixed(4),
-              unitPriceIdr: item.unitPriceIdr,
-              lineTotalIdr: item.lineTotalIdr,
-              unitCogsIdr: item.unitCogsIdr,
-              lineCogsIdr: item.lineCogsIdr,
-            }))
-          );
-
-          addDailyMetric(dailyMetricsMap, org!.id, outlet!.id, spec.dateStr, {
-            omsetNetIdr: subtotalIdr,
-            omsetGrossIdr: subtotalIdr,
-            cogsIdr: totalCogsIdr,
-            trxCount: 1,
-          });
-          totalSales++;
-        }
-
-        for (const [yyyymmdd, lastValue] of notaSeqByDate.entries()) {
-          await tx.insert(documentCounters).values({
-            organizationId: org!.id,
-            outletId: outlet!.id,
-            kind: 'sales',
-            yyyymmdd,
-            lastValue,
-          });
-        }
-
-        // 5i. Insert Operational & Raw Material Expenses
-        const expenseSeeds: Array<{
-          date: string;
-          name: string;
-          category: 'utilities' | 'operational' | 'raw_material';
-          qty: string;
-          uom: SeedIngredient['uom'];
-          unitPriceIdr: number;
-          totalIdr: number;
-          paymentMethod: 'bank_transfer' | 'cash' | 'qris';
-          payStatus: 'paid' | 'unpaid';
-          countedInCogs: boolean;
-        }> = [
-          {
-            date: fiveDaysAgoStr,
-            name: `Tagihan Listrik & Air ${outletData.name}`,
-            category: 'utilities',
-            qty: '1.0000',
-            uom: 'bulan',
-            unitPriceIdr: 850000,
-            totalIdr: 850000,
-            paymentMethod: 'bank_transfer',
-            payStatus: 'paid',
-            countedInCogs: false,
-          },
-          {
-            date: yesterdayStr,
-            name: `Internet & Kebersihan Outlet ${outletData.name}`,
-            category: 'operational',
-            qty: '1.0000',
-            uom: 'bulan',
-            unitPriceIdr: 350000,
-            totalIdr: 350000,
-            paymentMethod: 'qris',
-            payStatus: 'paid',
-            countedInCogs: false,
-          },
-          {
-            date: todayStr,
-            name: `Pembelian Bahan Baku Tambahan ${outletData.name}`,
-            category: 'raw_material',
-            qty: '5.0000',
-            uom: 'kg',
-            unitPriceIdr: 180000,
-            totalIdr: 900000,
-            paymentMethod: 'bank_transfer',
-            payStatus: 'unpaid',
-            countedInCogs: true,
-          },
-        ];
-
-        for (const exp of expenseSeeds) {
-          await tx.insert(expenses).values({
-            organizationId: org!.id,
-            outletId: outlet!.id,
-            date: exp.date,
-            name: exp.name,
-            category: exp.category,
-            qty: exp.qty,
-            uom: exp.uom,
-            unitPriceIdr: exp.unitPriceIdr,
-            totalIdr: exp.totalIdr,
-            supplierId: supplier!.id,
-            supplierName: supplier!.name,
-            paymentMethod: exp.paymentMethod,
-            payStatus: exp.payStatus,
-            countedInCogs: exp.countedInCogs,
-            inputMethod: 'MANUAL',
-          });
-
-          if (!exp.countedInCogs) {
-            addDailyMetric(dailyMetricsMap, org!.id, outlet!.id, exp.date, {
-              opexIdr: exp.totalIdr,
-            });
-          }
-        }
-
-        // 5j. Insert Waste Log & Stock Opname (menggunakan bahan baku pertama outlet)
-        if (firstIngInfo) {
-          const wasteQty = firstIngInfo.uom === 'pcs' ? 5 : 100;
-          const lossIdr = Math.round(wasteQty * Number(firstIngInfo.unitCost));
-          const [waste] = await tx
-            .insert(wasteLogs)
-            .values({
-              organizationId: org!.id,
-              outletId: outlet!.id,
-              warehouseId: warehouse!.id,
-              itemType: 'ingredient',
-              itemId: firstIngInfo.id,
-              qty: wasteQty.toFixed(4),
-              uom: firstIngInfo.uom,
-              reason: 'trial_fail',
-              lossIdr,
-              actorUserId: barista.userId,
-            })
-            .returning();
-
-          await tx.insert(stockMovements).values({
-            organizationId: org!.id,
-            outletId: outlet!.id,
-            warehouseId: warehouse!.id,
-            itemType: 'ingredient',
-            itemId: firstIngInfo.id,
-            type: 'waste_out',
-            qty: wasteQty.toFixed(4),
-            unitCost: firstIngInfo.unitCost,
-            amountIdr: lossIdr,
-            refType: 'waste',
-            refId: waste!.id,
-            notes: 'Trial kalibrasi minuman (seed)',
-            actorUserId: barista.userId,
-            occurredAt: yesterdayMorning,
-          });
-
-          addDailyMetric(dailyMetricsMap, org!.id, outlet!.id, yesterdayStr, {
-            wasteIdr: lossIdr,
-          });
-
-          const firstIngInitial = Number(outletData.ingredients[0]!.initialStock);
-          await tx.insert(stockOpnames).values({
-            organizationId: org!.id,
-            outletId: outlet!.id,
-            warehouseId: warehouse!.id,
-            itemType: 'ingredient',
-            itemId: firstIngInfo.id,
-            systemQty: firstIngInitial.toFixed(4),
-            physicalQty: firstIngInitial.toFixed(4),
-            varianceQty: '0.0000',
-            uom: firstIngInfo.uom,
-            notes: 'Stock opname berkala sesuai fisik (seed)',
-            status: 'approved',
-            actorUserId: barista.userId,
-            approvedByUserId: outletOwnerUser!.id,
-            decidedAt: yesterdayEvening,
-          });
-        }
+        const firstIngInitial = outletData.ingredients[0]!.initialStock;
+        await db.insert(stockOpnames).values({
+          organizationId: org!.id,
+          outletId: outlet!.id,
+          warehouseId: warehouse!.id,
+          itemType: 'ingredient',
+          itemId: firstIngInfo.id,
+          systemQty: firstIngInitial,
+          physicalQty: firstIngInitial,
+          varianceQty: 0,
+          uom: firstIngInfo.uom,
+          notes: 'Stock opname berkala sesuai fisik (seed)',
+          status: 'approved',
+          actorUserId: barista.userId,
+          approvedByUserId: outletOwnerUser!.id,
+          decidedAt: yesterdayEvening,
+        });
       }
-
-      // 6. Insert 1 Completed Stock Transfer antar-outlet dalam organisasi yang sama
-      if (orgWarehouses.length >= 2) {
-        const fromWh = orgWarehouses[0]!;
-        const toWh = orgWarehouses[1]!;
-        if (fromWh.firstIng) {
-          const transferYyyymmdd = yesterdayStr.replace(/-/g, '');
-          const noTransfer = `TRANSFERS/${transferYyyymmdd}/001`;
-          const [transfer] = await tx
-            .insert(stockTransfers)
-            .values({
-              organizationId: org!.id,
-              noTransfer,
-              fromWarehouseId: fromWh.warehouseId,
-              toWarehouseId: toWh.warehouseId,
-              status: 'completed',
-              actorUserId: ownerUser!.id,
-              notes: 'Transfer stok antar cabang (seed)',
-              createdAt: yesterdayMorning,
-              completedAt: yesterdayEvening,
-            })
-            .returning();
-
-          await tx.insert(stockTransferLines).values({
-            organizationId: org!.id,
-            transferId: transfer!.id,
-            itemType: 'ingredient',
-            itemId: fromWh.firstIng.id,
-            qty: (fromWh.firstIng.uom === 'pcs' ? 50 : 1000).toFixed(4),
-            uom: fromWh.firstIng.uom,
-            unitCost: fromWh.firstIng.unitCost,
-          });
-
-          await tx.insert(documentCounters).values({
-            organizationId: org!.id,
-            outletId: fromWh.outletId,
-            kind: 'transfers',
-            yyyymmdd: transferYyyymmdd,
-            lastValue: 1,
-          });
-        }
-      }
-
-      // 7. Insert aggregated Daily Metrics
-      if (dailyMetricsMap.size > 0) {
-        await tx.insert(dailyMetrics).values([...dailyMetricsMap.values()]);
-      }
-
-      // 8. Link Organization Owner to Organization in organizationMembers with defaultOutletId
-      await tx.insert(organizationMembers).values({
-        organizationId: org!.id,
-        userId: ownerUser!.id,
-        orgRole: 'owner',
-        defaultOutletId: firstOutletId,
-      });
     }
 
-    logger.info(
-      {
-        totalOrganizations: SEED_DATA.length,
-        totalOutlets,
-        totalOrgOwners: SEED_DATA.length,
-        totalOutletOwners,
-        totalStaff,
-        totalIngredients,
-        totalProducts,
-        totalSales,
-      },
-      'Seed lengkap berhasil! (8 Outlet, 4 Org Owner, 8 Outlet Owner, 16 Karyawan, dan data operasional)'
-    );
-  });
-};
+    // 6. Stock Transfer antar-outlet
+    if (orgWarehouses.length >= 2) {
+      const fromWh = orgWarehouses[0]!;
+      const toWh = orgWarehouses[1]!;
+      if (fromWh.firstIng) {
+        const transferYyyymmdd = yesterdayStr.replace(/-/g, '');
+        const noTransfer = `TRANSFERS/${transferYyyymmdd}/001`;
+        const [transfer] = await db
+          .insert(stockTransfers)
+          .values({
+            organizationId: org!.id,
+            noTransfer,
+            fromWarehouseId: fromWh.warehouseId,
+            toWarehouseId: toWh.warehouseId,
+            status: 'completed',
+            actorUserId: ownerUser!.id,
+            notes: 'Transfer stok antar cabang (seed)',
+            createdAt: yesterdayMorning,
+            completedAt: yesterdayEvening,
+          })
+          .returning();
 
-  seed()
-    .then(async () => {
-      await queryClient.end();
-      process.exit(0);
-    })
-    .catch(async (err) => {
-      logger.error({ err }, 'Error running seed:');
-      await queryClient.end();
-      process.exit(1);
+        await db.insert(stockTransferLines).values({
+          organizationId: org!.id,
+          transferId: transfer!.id,
+          itemType: 'ingredient',
+          itemId: fromWh.firstIng.id,
+          qty: fromWh.firstIng.uom === 'pcs' ? 50 : 1000,
+          uom: fromWh.firstIng.uom,
+          unitCost: fromWh.firstIng.unitCost,
+        });
+
+        await db.insert(documentCounters).values({
+          organizationId: org!.id,
+          outletId: fromWh.outletId,
+          kind: 'transfers',
+          yyyymmdd: transferYyyymmdd,
+          lastValue: 1,
+        });
+      }
+    }
+
+    // 7. Insert aggregated Daily Metrics
+    if (dailyMetricsMap.size > 0) {
+      await db.insert(dailyMetrics).values([...dailyMetricsMap.values()]);
+    }
+
+    // 8. Link Organization Owner
+    await db.insert(organizationMembers).values({
+      organizationId: org!.id,
+      userId: ownerUser!.id,
+      orgRole: 'owner',
+      defaultOutletId: firstOutletId,
     });
+  }
+
+  return {
+    skipped: false,
+    message: 'Seed D1 lengkap berhasil!',
+    summary: {
+      totalOrganizations: SEED_DATA.length,
+      totalOutlets,
+      totalOrgOwners: SEED_DATA.length,
+      totalOutletOwners,
+      totalStaff,
+      totalIngredients,
+      totalProducts,
+      totalSales,
+    },
+  };
+}
+
