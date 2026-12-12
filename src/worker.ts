@@ -2,12 +2,12 @@ import './docs/zodOpenapi.js';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
-import { createDb, dbStorage } from './db/client.js';
-import { runSeed } from './db/seed.js';
+import { Scalar } from '@scalar/hono-api-reference';
 import { ZodError } from 'zod';
 import { ZodError as ZodV4Error } from 'zod/v4';
 import type { AppEnv } from './types/hono.js';
 import { createDb, dbStorage } from './db/client.js';
+import { runSeed } from './db/seed.js';
 import { HttpError } from './middleware/errorHandler.js';
 import { generateOpenApiDocument } from './docs/openapi.js';
 import { authRouter } from './modules/auth/auth.routes.js';
@@ -35,7 +35,7 @@ import { posRouter } from './modules/pos/pos.routes.js';
 
 const app = new Hono<AppEnv>();
 
-i// 2. Kecualikan /docs dari secureHeaders() agar CDN Scalar tidak diblokir CSP
+// 3. Kecualikan /docs dari secureHeaders() agar CDN Scalar tidak diblokir CSP
 app.use('*', async (c, next) => {
   if (c.req.path === '/docs') {
     return next();
