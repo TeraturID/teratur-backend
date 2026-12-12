@@ -20,9 +20,8 @@
     "APP_TZ": "Asia/Makassar",
     "APP_URL": "https://teratur.co.id",
     "CORS_ORIGINS": "https://teratur.co.id",
-    "JWT_ACCESS_SECRET": "f37370a9d4b73c858c7b88be67776c52ea32ba3fe0d603e244785ea203d39816",
-    "JWT_REFRESH_SECRET": "b45f8053fee80ea264c10a76335be69a939d41639a691575c50593cfbed98134",
     "LOG_LEVEL": "info",
+    "MAIL_FROM_EMAIL": "noreply@mail.teratur.co.id",
     "MAIL_FROM_NAME": "Teratur",
     "NODE_ENV": "development",
     "SEED_DEMO": "true"
