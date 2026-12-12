@@ -28,7 +28,16 @@
     "SEED_DEMO": "true"
   },
 
-  // Untuk secrets (JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, OTP_PEPPER,
+  {
+  "observability": {
+    "logs": {
+      "enabled": false,
+      "invocation_logs": true
+    }
+  }
+}
+
+  // Unsecrets (JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, OTP_PEPPER,
   // MAILJET_API_KEY, MAILJET_SECRET_KEY, MAIL_FROM_EMAIL, RAG_SERVICE_URL, RAG_SERVICE_API_KEY):
   // - Lokal: taruh di file .dev.vars (lihat .dev.vars.example)
   // - Production: gunakan `npx wrangler secret put <NAMA_SECRET>`
