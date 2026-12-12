@@ -158,9 +158,10 @@ export const sendOtpEmail = async (
     <h2 style="margin: 0 0 12px; color: #111827;">Verifikasi Email Teratur</h2>
     <p style="margin: 0 0 12px;">Halo ${safeName},</p>
     <p style="margin: 0 0 12px;">Kami menerima permintaan verifikasi untuk akun Teratur Anda. Gunakan kode OTP berikut untuk melanjutkan proses masuk atau pendaftaran:</p>
-    <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; padding: 14px 20px; background: #f3f4f6; border-radius: 8px; display: inline-block; margin: 8px 0 16px; color: #111827;">
+    <p style="font-size: 22px; font-weight: bold; letter-spacing: 4px; margin: 16px 0; color: #111827;">
       ${safeOtp}
-    </div>
+    </p>
+
     <p style="margin: 0;">Kode ini berlaku selama <strong>${expiresMinutes} menit</strong>. Demi keamanan akun Anda, jangan bagikan kode ini kepada siapa pun termasuk pihak yang mengatasnamakan Teratur.</p>
     `
   );
