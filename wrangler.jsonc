@@ -10,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "teratur-db",
-      "database_id": "c41efb20-052d-453e-ad66-911241567fcf",
+      "database_id": "3a144942-6bb3-47c0-9d71-3bc032aa14f4",
       "migrations_dir": "drizzle/migrations"
     }
   ],
