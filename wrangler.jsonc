@@ -17,14 +17,16 @@
 
   // Non-secret environment variables (sesuaikan nilainya)
   "vars": {
-    "NODE_ENV": "development",
     "APP_TZ": "Asia/Makassar",
-    "CORS_ORIGINS": "https://teratur.co.id",
     "APP_URL": "https://teratur.co.id",
+    "CORS_ORIGINS": "https://teratur.co.id",
+    "JWT_ACCESS_SECRET": "f37370a9d4b73c858c7b88be67776c52ea32ba3fe0d603e244785ea203d39816",
+    "JWT_REFRESH_SECRET": "b45f8053fee80ea264c10a76335be69a939d41639a691575c50593cfbed98134",
+    "LOG_LEVEL": "info",
     "MAIL_FROM_NAME": "Teratur",
-    "SEED_DEMO": "true",
-    "LOG_LEVEL": "info"
-  }
+    "NODE_ENV": "development",
+    "SEED_DEMO": "true"
+  },
 
   // Untuk secrets (JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, OTP_PEPPER,
   // MAILJET_API_KEY, MAILJET_SECRET_KEY, MAIL_FROM_EMAIL, RAG_SERVICE_URL, RAG_SERVICE_API_KEY):
