@@ -15,7 +15,9 @@ export const createProductSchema = z.object({
   recipe: z.array(recipeLineSchema).default([]),
 });
 
-export const updateProductSchema = createProductSchema.partial();
+export const updateProductSchema = createProductSchema.partial().extend({
+  isActive: z.boolean().optional(),
+});
 
 export const previewHppSchema = z.object({
   sellingPriceIdr: z.number().int().min(0),

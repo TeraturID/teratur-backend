@@ -19,6 +19,7 @@ export const payrollRepo = {
     const items = await db
       .select({
         id: payrollStubs.id,
+        staffId: payrollStubs.staffId,
         periodStart: payrollStubs.periodStart,
         periodEnd: payrollStubs.periodEnd,
         baseSalaryIdr: payrollStubs.baseSalaryIdr,

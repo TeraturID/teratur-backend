@@ -134,6 +134,7 @@ export const productsRepo = {
       sku?: string | undefined;
       sellingPriceIdr?: number | undefined;
       kind?: 'made_to_order' | 'finished_good' | 'pre_order' | undefined;
+      isActive?: boolean | undefined;
       recipe?: Array<{ componentType: 'ingredient' | 'product'; componentId: string; qty: number }> | undefined;
     }
   ) {
@@ -143,6 +144,7 @@ export const productsRepo = {
       ...(data.sku !== undefined ? { sku: data.sku.toUpperCase() } : {}),
       ...(data.sellingPriceIdr !== undefined ? { sellingPriceIdr: data.sellingPriceIdr } : {}),
       ...(data.kind !== undefined ? { kind: data.kind } : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
       updatedAt: new Date(),
     };
 
