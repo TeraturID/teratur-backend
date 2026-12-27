@@ -11,3 +11,22 @@ MAIL_FROM_EMAIL=noreply@example.com
 
 RAG_SERVICE_URL=https://dummy-rag-service.example.com
 RAG_SERVICE_API_KEY=dummy_rag_service_api_key
+
+# Layanan AI Agents TERATUR (FastAPI di folder teratur-ai)
+# - AI_SERVICE_URL adalah base URL layanan FastAPI (tanpa /v1).
+# - AI_SERVICE_API_KEY harus sama dengan AI_SERVICE_API_KEY pada teratur-ai/.env.
+# - Bila AI_SERVICE_URL kosong, backend memakai fallback rule-based lokal.
+AI_SERVICE_URL=http://localhost:8000
+AI_SERVICE_API_KEY=dev-teratur-ai-key
+
+# Opsional untuk local dev:
+# - NODE_ENV=development (wajib agar POST /api/v1/dev/seed tidak diblokir; seed diblokir bila production)
+# - ENABLE_API_DOCS=true mengaktifkan /docs dan /openapi.json (default nonaktif)
+# - SEED_DEMO=true + SEED_SECRET=<acak> mengaktifkan POST /api/v1/dev/seed (header x-seed-secret)
+# - CORS_ORIGINS: origin frontend yang diizinkan (pisahkan dengan koma)
+NODE_ENV=development
+SEED_DEMO=true
+SEED_SECRET=dev-seed-secret-local
+ENABLE_API_DOCS=true
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000
+# APP_URL=http://localhost:5173

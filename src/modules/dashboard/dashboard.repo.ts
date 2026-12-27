@@ -1,9 +1,30 @@
 import { db } from "../../db/client.js";
-import { eq, and, isNull, sql, gte, lte, desc, sum, count } from "drizzle-orm";
+import { eq, and, isNull, sql, gte, lte, lt, desc } from "drizzle-orm";
 import { dailyMetrics } from "../../db/schema/ops.js";
 import { sales, saleItems } from "../../db/schema/sales.js";
 import { inventoryBalances, stockMovements, wasteLogs } from "../../db/schema/inventory.js";
-import { ingredients, products } from "../../db/schema/catalog.js"; 
+import { ingredients, products } from "../../db/schema/catalog.js";
+import { getWitaDateString, witaDayRangeToUtc } from "../../lib/time.js";
+
+/**
+ * Rentang grafik dashboard: 6 bulan kalender WITA terakhir (termasuk bulan berjalan).
+ * Contoh: hari ini 2026-12-25 -> 2026-07-01 s.d. 2026-12-25.
+ */
+export const getChartMonthWindow = (
+  todayWita: string = getWitaDateString()
+): { startDate: string; endDate: string } => {
+  const [yearPart, monthPart] = todayWita.split("-");
+  const year = Number(yearPart);
+  const month = Number(monthPart); // 1-12
+  const monthsBack = 5;
+  const totalMonths = year * 12 + (month - 1) - monthsBack;
+  const startYear = Math.floor(totalMonths / 12);
+  const startMonth = (totalMonths % 12) + 1;
+  return {
+    startDate: `${startYear}-${String(startMonth).padStart(2, "0")}-01`,
+    endDate: todayWita,
+  };
+};
 
 export const dashboardRepo = {
   async getMetricsAggregation(
@@ -41,10 +62,18 @@ export const dashboardRepo = {
     };
   },
 
-  async getMonthlyChartData(organizationId: string, outletId: string | null, includeOpex: boolean = true) {
+  async getMonthlyChartData(
+    organizationId: string,
+    outletId: string | null,
+    includeOpex: boolean = true,
+    todayWita: string = getWitaDateString()
+  ) {
+    const { startDate, endDate } = getChartMonthWindow(todayWita);
     const baseConditions = [
       eq(dailyMetrics.organizationId, organizationId),
       ...(outletId ? [eq(dailyMetrics.outletId, outletId)] : []),
+      gte(dailyMetrics.date, startDate),
+      lte(dailyMetrics.date, endDate),
     ];
 
     const profitExpr = includeOpex
@@ -71,24 +100,40 @@ export const dashboardRepo = {
       isNull(ingredients.deletedAt),
     ];
 
+    // Saldo dijumlahkan per item untuk organisasi (dan outlet aktif bila ada) lalu
+    // di-LEFT JOIN ke ingredients, sehingga item tanpa baris saldo (stok 0) tetap
+    // terdeteksi dan tidak ada duplikasi baris saat outletId null (multi-outlet).
+    const aggregatedBalances = db
+      .select({
+        itemId: inventoryBalances.itemId,
+        qtyOnHand: sql<number>`CAST(COALESCE(SUM(${inventoryBalances.qtyOnHand}), 0) AS REAL)`.as(
+          'qty_on_hand'
+        ),
+      })
+      .from(inventoryBalances)
+      .where(
+        and(
+          eq(inventoryBalances.organizationId, organizationId),
+          eq(inventoryBalances.itemType, 'ingredient'),
+          ...(outletId ? [eq(inventoryBalances.outletId, outletId)] : [])
+        )
+      )
+      .groupBy(inventoryBalances.itemId)
+      .as('agg_balances');
+
+    const currentQtyExpr = sql<number>`CAST(COALESCE(${aggregatedBalances.qtyOnHand}, 0) AS REAL)`;
+
     return await db
       .select({
         id: ingredients.id,
         name: ingredients.name,
-        currentQty: sql<number>`CAST(COALESCE(${inventoryBalances.qtyOnHand}, 0) AS REAL)`,
+        currentQty: currentQtyExpr,
         minStock: sql<number>`CAST(${ingredients.minStock} AS REAL)`,
         uom: ingredients.uom,
         supplierName: ingredients.supplierName,
       })
       .from(ingredients)
-      .innerJoin(
-        inventoryBalances,
-        and(
-          eq(inventoryBalances.itemId, ingredients.id),
-          eq(inventoryBalances.itemType, 'ingredient'),
-          ...(outletId ? [eq(inventoryBalances.outletId, outletId)] : [])
-        )
-      )
+      .leftJoin(aggregatedBalances, eq(aggregatedBalances.itemId, ingredients.id))
       .where(
         and(
           ...baseConditions,
@@ -96,15 +141,30 @@ export const dashboardRepo = {
           // Klasifikasi final (critical/low/overstock) dihitung di service
           // memakai burnRate 7 hari (PRD §6.16, §10.5).
           sql`(
-            COALESCE(${inventoryBalances.qtyOnHand}, 0) <= ${ingredients.minStock}
-            OR COALESCE(${inventoryBalances.qtyOnHand}, 0) > (${ingredients.minStock} * 4)
+            COALESCE(${aggregatedBalances.qtyOnHand}, 0) <= ${ingredients.minStock}
+            OR COALESCE(${aggregatedBalances.qtyOnHand}, 0) > (${ingredients.minStock} * 4)
           )`
         )
+      )
+      // Deterministik: item kritis/menipis lebih dulu, lalu qty terkecil, nama, id.
+      .orderBy(
+        sql`CASE WHEN COALESCE(${aggregatedBalances.qtyOnHand}, 0) <= ${ingredients.minStock} THEN 0 ELSE 1 END`,
+        sql`COALESCE(${aggregatedBalances.qtyOnHand}, 0)`,
+        ingredients.name,
+        ingredients.id
       )
       .limit(10);
   },
 
-  async getMenuPerformance(organizationId: string, outletId: string | null) {
+  async getMenuPerformance(
+    organizationId: string,
+    outletId: string | null,
+    fromDate: string,
+    toDate: string
+  ) {
+    const fromRange = witaDayRangeToUtc(fromDate);
+    const toRange = witaDayRangeToUtc(toDate);
+
     return await db
       .select({
         name: saleItems.nameSnapshot,
@@ -119,7 +179,9 @@ export const dashboardRepo = {
         and(
           eq(sales.organizationId, organizationId),
           eq(sales.status, 'paid'),
-          ...(outletId ? [eq(sales.outletId, outletId)] : [])
+          ...(outletId ? [eq(sales.outletId, outletId)] : []),
+          gte(sales.soldAt, fromRange.start),
+          lt(sales.soldAt, toRange.end)
         )
       )
       .groupBy(saleItems.nameSnapshot)

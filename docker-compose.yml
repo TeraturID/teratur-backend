@@ -2,14 +2,42 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: teratur-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: teratur
       POSTGRES_PASSWORD: teratur
       POSTGRES_DB: teratur
+      TZ: Asia/Makassar
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U teratur -d teratur"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mysql:
+    image: mysql:8.4
+    container_name: teratur-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: teratur
+      MYSQL_USER: teratur
+      MYSQL_PASSWORD: teratur
+      TZ: Asia/Makassar
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
 
 volumes:
   pgdata:
+  mysqldata:

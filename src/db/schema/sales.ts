@@ -47,26 +47,33 @@ export const sales = sqliteTable(
     salesOrgOutletNotaUidx: uniqueIndex('sales_org_outlet_nota_uidx').on(t.organizationId, t.outletId, t.noNota),
     salesOutletSoldAtIdx: index('sales_outlet_sold_at_idx').on(t.outletId, t.soldAt),
     salesOrgSoldAtIdx: index('sales_org_sold_at_idx').on(t.organizationId, t.soldAt),
+    salesOrgCashierIdx: index('sales_org_cashier_idx').on(t.organizationId, t.cashierStaffId),
   })
 );
 
-export const saleItems = sqliteTable('sale_items', {
-  id: text('id')
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
-  organizationId: text('organization_id')
-    .notNull()
-    .references(() => organizations.id),
-  saleId: text('sale_id')
-    .notNull()
-    .references(() => sales.id),
-  productId: text('product_id')
-    .notNull()
-    .references(() => products.id),
-  nameSnapshot: text('name_snapshot').notNull(),
-  qty: real('qty').notNull(),
-  unitPriceIdr: integer('unit_price_idr').notNull(),
-  lineTotalIdr: integer('line_total_idr').notNull(),
-  unitCogsIdr: integer('unit_cogs_idr').notNull().default(0),
-  lineCogsIdr: integer('line_cogs_idr').notNull().default(0),
-});
+export const saleItems = sqliteTable(
+  'sale_items',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    saleId: text('sale_id')
+      .notNull()
+      .references(() => sales.id),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id),
+    nameSnapshot: text('name_snapshot').notNull(),
+    qty: real('qty').notNull(),
+    unitPriceIdr: integer('unit_price_idr').notNull(),
+    lineTotalIdr: integer('line_total_idr').notNull(),
+    unitCogsIdr: integer('unit_cogs_idr').notNull().default(0),
+    lineCogsIdr: integer('line_cogs_idr').notNull().default(0),
+  },
+  (t) => ({
+    saleItemsSaleIdx: index('sale_items_sale_idx').on(t.saleId),
+  })
+);

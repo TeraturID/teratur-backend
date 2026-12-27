@@ -474,39 +474,33 @@ export const salesService = {
       itemMap.set(item.saleId, list);
     }
 
-    const formattedSales = await Promise.all(
-      rows.map(async (sale) => {
-        const cashier = await salesRepo.getCashierDetails(
-          sale.cashierUserId,
-          sale.cashierStaffId
-        );
-        const items = itemMap.get(sale.id) || [];
+    const formattedSales = rows.map((sale) => {
+      const items = itemMap.get(sale.id) || [];
 
-        return {
-          id: sale.id,
-          noNota: sale.noNota,
-          soldAt: sale.soldAt.toISOString(),
-          soldAtDisplay: formatWitaDisplay(sale.soldAt),
-          cashier,
-          orderType: sale.orderType,
-          paymentMethod: sale.paymentMethod,
-          customerName: sale.customerName,
-          subtotalIdr: sale.subtotalIdr,
-          discountIdr: sale.discountIdr,
-          taxIdr: sale.taxIdr,
-          totalIdr: sale.totalIdr,
-          cogsIdr: sale.cogsIdr,
-          status: sale.status,
-          items: items.map((item) => ({
-            productId: item.productId,
-            name: item.nameSnapshot,
-            qty: Number(item.qty),
-            unitPriceIdr: item.unitPriceIdr,
-            lineTotalIdr: item.lineTotalIdr,
-          })),
-        };
-      })
-    );
+      return {
+        id: sale.id,
+        noNota: sale.noNota,
+        soldAt: sale.soldAt.toISOString(),
+        soldAtDisplay: formatWitaDisplay(sale.soldAt),
+        cashier: sale.cashier,
+        orderType: sale.orderType,
+        paymentMethod: sale.paymentMethod,
+        customerName: sale.customerName,
+        subtotalIdr: sale.subtotalIdr,
+        discountIdr: sale.discountIdr,
+        taxIdr: sale.taxIdr,
+        totalIdr: sale.totalIdr,
+        cogsIdr: sale.cogsIdr,
+        status: sale.status,
+        items: items.map((item) => ({
+          productId: item.productId,
+          name: item.nameSnapshot,
+          qty: Number(item.qty),
+          unitPriceIdr: item.unitPriceIdr,
+          lineTotalIdr: item.lineTotalIdr,
+        })),
+      };
+    });
 
     return { data: formattedSales, total };
   },

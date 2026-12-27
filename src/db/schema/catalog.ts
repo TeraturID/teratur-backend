@@ -90,6 +90,7 @@ export const products = sqliteTable(
   },
   (t) => ({
     productsOrgSkuUidx: uniqueIndex('products_org_sku_uidx').on(t.organizationId, t.sku),
+    productsOrgNameIdx: index('products_org_name_idx').on(t.organizationId, t.name),
   })
 );
 

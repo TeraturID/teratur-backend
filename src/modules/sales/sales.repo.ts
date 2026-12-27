@@ -1,5 +1,5 @@
 import { db } from '../../db/client.js';
-import { eq, and, inArray, gte, lte, or, count, desc, sql } from 'drizzle-orm';
+import { eq, and, inArray, gte, lte, or, count, desc, sql, getTableColumns } from 'drizzle-orm';
 import { sales, saleItems } from '../../db/schema/sales.js';
 import { products, recipeLines, ingredients } from '../../db/schema/catalog.js';
 import { warehouses, users } from '../../db/schema/identity.js';
@@ -171,22 +171,58 @@ export const salesRepo = {
 
     const whereClause = and(...conditions);
 
-    const [totalRes] = await db
-      .select({ count: count() })
-      .from(sales)
-      .where(whereClause);
-
-    const total = totalRes ? Number(totalRes.count) : 0;
-
+    // Satu query halaman: data kasir diambil lewat LEFT JOIN (menghilangkan N+1
+    // getCashierDetails) dan total baris dihitung dengan window function
+    // COUNT(*) OVER() sehingga tidak ada query COUNT terpisah sebelum limit.
     const rows = await db
-      .select()
+      .select({
+        ...getTableColumns(sales),
+        cashierStaffName: staff.name,
+        cashierStaffIdMatched: staff.id,
+        cashierUserName: users.fullName,
+        totalCount: sql<number>`CAST(COUNT(*) OVER() AS INTEGER)`,
+      })
       .from(sales)
+      .leftJoin(staff, eq(staff.id, sales.cashierStaffId))
+      .leftJoin(users, eq(users.id, sales.cashierUserId))
       .where(whereClause)
       .orderBy(desc(sales.soldAt))
       .limit(limit)
       .offset(offset);
 
-    return { rows, total };
+    let total = rows.length > 0 ? Number(rows[0]!.totalCount) || 0 : 0;
+
+    // Offset melewati halaman terakhir: window function tidak menghasilkan baris,
+    // jadi total dihitung lewat query fallback (perilaku total tetap sama).
+    if (rows.length === 0 && offset > 0) {
+      const [totalRes] = await db
+        .select({ count: count() })
+        .from(sales)
+        .where(whereClause);
+      total = totalRes ? Number(totalRes.count) : 0;
+    }
+
+    const mappedRows = rows.map((row) => {
+      const {
+        cashierStaffName,
+        cashierStaffIdMatched,
+        cashierUserName,
+        totalCount: _totalCount,
+        ...sale
+      } = row;
+      // Semantik sama persis dengan getCashierDetails: staffId terisi bila baris
+      // staf ditemukan (walau namanya kosong), nama staf diutamakan lalu fallback
+      // ke nama user, lalu 'Staf Kasir'.
+      return {
+        ...sale,
+        cashier: {
+          staffId: cashierStaffIdMatched ?? null,
+          name: cashierStaffName || cashierUserName || 'Staf Kasir',
+        },
+      };
+    });
+
+    return { rows: mappedRows, total };
   },
 
   async getSaleItems(organizationId: string, saleId: string) {

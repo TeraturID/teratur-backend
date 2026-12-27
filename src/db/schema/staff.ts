@@ -36,6 +36,7 @@ export const staff = sqliteTable(
   },
   (t) => ({
     staffOrgOutletIdx: index('staff_org_outlet_idx').on(t.organizationId, t.outletId),
+    staffOrgUserIdx: index('staff_org_user_idx').on(t.organizationId, t.userId),
   })
 );
 

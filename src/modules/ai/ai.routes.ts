@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorizeStaff } from '../../middleware/authorize.js';
 import { aiService } from './ai.service.js';
-import { askAdvisorSchema, aiChatSchema } from './ai.schemas.js';
+import { askAdvisorSchema, aiChatSchema, aiHelpSchema } from './ai.schemas.js';
 import type { AppEnv } from '../../types/hono.js';
 
 export const aiRouter = new Hono<AppEnv>();
@@ -11,7 +11,19 @@ aiRouter.use('*', authorizeStaff(['manager']));
 
 aiRouter.post('/chat', async (c) => {
   const body = aiChatSchema.parse(await c.req.json());
-  const result = await aiService.chat(c.get('ctx')!, body);
+  const result = await aiService.chat(c.get('ctx')!, body, {
+    url: c.env.AI_SERVICE_URL,
+    apiKey: c.env.AI_SERVICE_API_KEY,
+  });
+  return c.json({ data: result, requestId: c.get('requestId') });
+});
+
+aiRouter.post('/help', async (c) => {
+  const body = aiHelpSchema.parse(await c.req.json());
+  const result = await aiService.help(c.get('ctx')!, body, {
+    url: c.env.AI_SERVICE_URL,
+    apiKey: c.env.AI_SERVICE_API_KEY,
+  });
   return c.json({ data: result, requestId: c.get('requestId') });
 });
 
@@ -30,6 +42,8 @@ aiRouter.post('/advisor', async (c) => {
   const result = await aiService.forwardToRagService(c.get('ctx')!, body.prompt, body.range, {
     url: c.env.RAG_SERVICE_URL,
     apiKey: c.env.RAG_SERVICE_API_KEY,
+    aiUrl: c.env.AI_SERVICE_URL,
+    aiApiKey: c.env.AI_SERVICE_API_KEY,
   });
   return c.json({ data: result, requestId: c.get('requestId') });
 });

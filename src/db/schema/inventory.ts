@@ -30,6 +30,7 @@ export const inventoryBalances = sqliteTable(
   (t) => ({
     invBalWhItemUidx: uniqueIndex('inv_bal_wh_item_uidx').on(t.warehouseId, t.itemType, t.itemId),
     invBalOrgOutletIdx: index('inv_bal_org_outlet_idx').on(t.organizationId, t.outletId),
+    invBalOrgOutletItemIdx: index('inv_bal_org_outlet_item_idx').on(t.organizationId, t.outletId, t.itemType, t.itemId),
     // Stok tidak boleh negatif; reserved tidak boleh melebihi on-hand (DESIGN §6.3)
     invBalQtyOnHandNonNeg: check('inv_bal_qty_on_hand_nonneg', sql`${t.qtyOnHand} >= 0`),
     invBalQtyReservedNonNeg: check('inv_bal_qty_reserved_nonneg', sql`${t.qtyReserved} >= 0`),
@@ -76,6 +77,8 @@ export const stockMovements = sqliteTable(
     stockMovementsItemTimeIdx: index('stock_movements_item_time_idx').on(t.organizationId, t.itemType, t.itemId, t.occurredAt),
     stockMovementsRefIdx: index('stock_movements_ref_idx').on(t.refType, t.refId),
     stockMovementsWhIdx: index('stock_movements_wh_idx').on(t.warehouseId, t.occurredAt),
+    stockMovementsOrgTypeTimeIdx: index('stock_movements_org_type_time_idx').on(t.organizationId, t.itemType, t.occurredAt),
+    stockMovementsOrgOutletTypeTimeIdx: index('stock_movements_org_outlet_type_time_idx').on(t.organizationId, t.outletId, t.itemType, t.occurredAt),
   })
 );
 
@@ -112,22 +115,28 @@ export const stockTransfers = sqliteTable(
   })
 );
 
-export const stockTransferLines = sqliteTable('stock_transfer_lines', {
-  id: text('id')
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
-  organizationId: text('organization_id')
-    .notNull()
-    .references(() => organizations.id),
-  transferId: text('transfer_id')
-    .notNull()
-    .references(() => stockTransfers.id),
-  itemType: text('item_type', { enum: stockItemTypeEnum }).notNull(),
-  itemId: text('item_id').notNull(),
-  qty: real('qty').notNull(),
-  uom: text('uom', { enum: uomEnum }).notNull(),
-  unitCost: real('unit_cost').notNull(),
-});
+export const stockTransferLines = sqliteTable(
+  'stock_transfer_lines',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    transferId: text('transfer_id')
+      .notNull()
+      .references(() => stockTransfers.id),
+    itemType: text('item_type', { enum: stockItemTypeEnum }).notNull(),
+    itemId: text('item_id').notNull(),
+    qty: real('qty').notNull(),
+    uom: text('uom', { enum: uomEnum }).notNull(),
+    unitCost: real('unit_cost').notNull(),
+  },
+  (t) => ({
+    stockTransferLinesTransferIdx: index('stock_transfer_lines_transfer_idx').on(t.transferId),
+  })
+);
 
 export const stockOpnames = sqliteTable(
   'stock_opnames',
@@ -163,6 +172,7 @@ export const stockOpnames = sqliteTable(
   },
   (t) => ({
     stockOpnamesOrgIdx: index('stock_opnames_org_idx').on(t.organizationId, t.createdAt),
+    stockOpnamesOrgOutletTimeIdx: index('stock_opnames_org_outlet_time_idx').on(t.organizationId, t.outletId, t.createdAt),
   })
 );
 

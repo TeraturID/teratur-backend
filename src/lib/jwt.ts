@@ -32,7 +32,9 @@ export const verifyAccessToken = async (
   secret: string
 ): Promise<AccessTokenPayload | null> => {
   try {
-    const { payload } = await jwtVerify(token, encodeSecret(secret));
+    const { payload } = await jwtVerify(token, encodeSecret(secret), {
+      algorithms: ['HS256'],
+    });
     if (payload.typ !== 'access') return null;
     return payload as unknown as AccessTokenPayload;
   } catch {
@@ -57,7 +59,9 @@ export const verifyOnboardingToken = async (
   secret: string
 ): Promise<OnboardingTokenPayload | null> => {
   try {
-    const { payload } = await jwtVerify(token, encodeSecret(secret));
+    const { payload } = await jwtVerify(token, encodeSecret(secret), {
+      algorithms: ['HS256'],
+    });
     if (payload.typ !== 'onboarding') return null;
     return payload as unknown as OnboardingTokenPayload;
   } catch {

@@ -1,15 +1,16 @@
-import './docs/zodOpenapi.js';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
-import { Scalar } from '@scalar/hono-api-reference';
 import { ZodError } from 'zod';
 import { ZodError as ZodV4Error } from 'zod/v4';
-import type { AppEnv } from './types/hono.js';
+import type { AppEnv, Bindings } from './types/hono.js';
 import { createDb, dbStorage } from './db/client.js';
 import { runSeed } from './db/seed.js';
 import { HttpError } from './middleware/errorHandler.js';
-import { generateOpenApiDocument } from './docs/openapi.js';
+import { botGuard } from './middleware/botGuard.js';
+import { apiBodyLimit } from './middleware/bodyLimit.js';
+import { rateLimit } from './middleware/rateLimit.js';
+import { timingSafeEqualString } from './lib/timingSafe.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { meRouter } from './modules/me/me.routes.js';
 import { organizationsRouter } from './modules/organizations/organizations.routes.js';
@@ -35,7 +36,37 @@ import { posRouter } from './modules/pos/pos.routes.js';
 
 const app = new Hono<AppEnv>();
 
-// 3. Kecualikan /docs dari secureHeaders() agar CDN Scalar tidak diblokir CSP
+const notFoundBody = (requestId: string | undefined) => ({
+  error: {
+    code: 'NOT_FOUND',
+    message: 'Endpoint tidak ditemukan',
+  },
+  requestId: requestId ?? 'unknown',
+});
+
+const isDocsEnabled = (env: Bindings): boolean => env.ENABLE_API_DOCS === 'true';
+
+// Seed demo hanya boleh aktif di non-produksi yang secara eksplisit menyalakan SEED_DEMO.
+const isSeedEndpointEnabled = (env: Bindings): boolean =>
+  env.SEED_DEMO === 'true' && env.NODE_ENV !== 'production';
+
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+
+// 1. Request ID + header anti-indexing (tanpa menyentuh D1).
+//    X-Request-Id dari klien hanya dipakai bila formatnya aman; selain itu dibuat UUID baru.
+app.use('*', async (c, next) => {
+  const incomingReqId = c.req.header('x-request-id')?.trim();
+  const reqId =
+    incomingReqId && REQUEST_ID_PATTERN.test(incomingReqId)
+      ? incomingReqId
+      : crypto.randomUUID();
+  c.set('requestId', reqId);
+  c.header('x-request-id', reqId);
+  c.header('x-robots-tag', 'noindex, nofollow');
+  await next();
+});
+
+// 2. Kecualikan /docs dari secureHeaders() agar CDN Scalar tidak diblokir CSP
 app.use('*', async (c, next) => {
   if (c.req.path === '/docs') {
     return next();
@@ -43,6 +74,7 @@ app.use('*', async (c, next) => {
   return secureHeaders()(c, next);
 });
 
+// 3. CORS (preflight OPTIONS dijawab lebih awal, tidak menghitung rate limit / D1)
 app.use('*', async (c, next) => {
   const origins = (c.env.CORS_ORIGINS || 'http://localhost:5173')
     .split(',')
@@ -57,14 +89,52 @@ app.use('*', async (c, next) => {
   return corsMiddleware(c, next);
 });
 
-// 3. Daftarkan endpoint docs sebelum middleware D1 agar tidak membebani Worker
-const openApiDocument = generateOpenApiDocument();
-
-app.get('/openapi.json', (c) => {
-  return c.json(openApiDocument);
+// 4. robots.txt statis: API tidak untuk di-crawl (sebelum bot guard & rate limit)
+app.get('/robots.txt', (c) => {
+  return c.text('User-agent: *\nDisallow: /\n', 200, {
+    'Cache-Control': 'public, max-age=86400',
+  });
 });
 
-app.get('/docs', (c) => {
+// 5. Blokir crawler AI / scraper / bot pencari sebelum rate limit dan D1
+app.use('*', botGuard);
+
+// 6. Batasi ukuran body /api/* (1 MB) sebelum rate limiter membaca body & sebelum D1.
+app.use('/api/*', apiBodyLimit);
+
+// 7. Rate limit aplikasi (Cloudflare Rate Limiting binding, tanpa D1/KV)
+app.use('*', rateLimit);
+
+// 8. API docs dimuat lazy dan hanya tersedia bila ENABLE_API_DOCS === "true"
+//    (default nonaktif di produksi; tidak membebani cold start Worker).
+type OpenApiDocument = ReturnType<
+  (typeof import('./docs/openapi.js'))['generateOpenApiDocument']
+>;
+let openApiDocumentPromise: Promise<OpenApiDocument> | null = null;
+
+const getOpenApiDocument = (): Promise<OpenApiDocument> => {
+  if (!openApiDocumentPromise) {
+    openApiDocumentPromise = import('./docs/openapi.js')
+      .then((mod) => mod.generateOpenApiDocument())
+      .catch((err) => {
+        openApiDocumentPromise = null;
+        throw err;
+      });
+  }
+  return openApiDocumentPromise;
+};
+
+app.get('/openapi.json', async (c) => {
+  if (!isDocsEnabled(c.env)) {
+    return c.json(notFoundBody(c.get('requestId')), 404);
+  }
+  return c.json(await getOpenApiDocument());
+});
+
+app.get('/docs', async (c) => {
+  if (!isDocsEnabled(c.env)) {
+    return c.json(notFoundBody(c.get('requestId')), 404);
+  }
   return c.html(`<!doctype html>
 <html>
   <head>
@@ -82,14 +152,11 @@ app.get('/docs', (c) => {
 </html>`);
 });
 
-
-// Request ID & Drizzle D1 request-scoped storage
-app.use('*', async (c, next) => {
-  const reqId = c.req.header('x-request-id') || crypto.randomUUID();
+// 9. Request-scoped Drizzle D1 hanya untuk route /api/* (health & 404 tidak membuka D1)
+app.use('/api/*', async (c, next) => {
   const db = createDb(c.env.DB);
-  c.set('requestId', reqId);
   c.set('db', db);
-  c.header('x-request-id', reqId);
+  c.header('Cache-Control', 'no-store');
   await dbStorage.run(db, next);
 });
 
@@ -140,8 +207,17 @@ v1.route('/ai', aiRouter);
 v1.route('/reports', reportsRouter);
 v1.route('/pos', posRouter);
 v1.post('/dev/seed', async (c) => {
-  const secret = c.req.header('x-seed-secret');
-  if (!secret || secret !== c.env.JWT_ACCESS_SECRET) {
+  if (!isSeedEndpointEnabled(c.env)) {
+    return c.json(notFoundBody(c.get('requestId')), 404);
+  }
+
+  const expectedSecret = c.env.SEED_SECRET;
+  const providedSecret = c.req.header('x-seed-secret');
+  if (
+    !expectedSecret ||
+    !providedSecret ||
+    !timingSafeEqualString(providedSecret, expectedSecret)
+  ) {
     return c.json(
       {
         error: {
@@ -168,16 +244,7 @@ app.route('/api', v1);
 
 // 404 handler
 app.notFound((c) => {
-  return c.json(
-    {
-      error: {
-        code: 'NOT_FOUND',
-        message: 'Endpoint tidak ditemukan',
-      },
-      requestId: c.get('requestId') ?? 'unknown',
-    },
-    404
-  );
+  return c.json(notFoundBody(c.get('requestId')), 404);
 });
 
 // Global error handler
@@ -215,6 +282,20 @@ app.onError((err, c) => {
     );
   }
 
+  // Body JSON rusak / kosong adalah kesalahan klien (400), bukan error server (500).
+  if (err instanceof SyntaxError || (err instanceof Error && err.name === 'SyntaxError')) {
+    return c.json(
+      {
+        error: {
+          code: 'INVALID_JSON',
+          message: 'Body request bukan JSON yang valid',
+        },
+        requestId: reqId,
+      },
+      400
+    );
+  }
+
   console.error(JSON.stringify({ level: 'error', requestId: reqId, message: err.message, stack: err.stack }));
 
   return c.json(
@@ -230,4 +311,3 @@ app.onError((err, c) => {
 });
 
 export default app;
-

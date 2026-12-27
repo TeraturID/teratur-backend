@@ -13,7 +13,9 @@
     "db:studio": "tsx node_modules/drizzle-kit/bin.cjs studio",
     "test": "vitest run",
     "test-watch": "vitest",
-    "test-coverage": "vitest run --coverage"
+    "test-coverage": "vitest run --coverage",
+    "stress:local": "node scripts/stress-local.mjs",
+    "adversarial:local": "node scripts/adversarial-local.mjs"
   },
   "engines": {
     "node": ">=24"

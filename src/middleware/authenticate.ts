@@ -20,49 +20,63 @@ export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
     throw new HttpError(401, 'UNAUTHORIZED', 'Token tidak valid atau telah kadaluwarsa');
   }
 
-  const [session] = await db
-    .select()
-    .from(refreshTokens)
-    .where(and(eq(refreshTokens.id, payload.sid), isNull(refreshTokens.revokedAt)));
+  // Seluruh konteks auth diambil dalam SATU D1 batch (1 round-trip), bukan 6 query
+  // berurutan. Urutan statement dipertahankan agar prioritas pesan error identik
+  // dengan perilaku sebelumnya: sesi -> user -> membership.
+  const [sessionRows, userRows, memberRows, subscriptionRows, outletRows, staffRows] =
+    await db.batch([
+      db
+        .select()
+        .from(refreshTokens)
+        .where(and(eq(refreshTokens.id, payload.sid), isNull(refreshTokens.revokedAt))),
+      db.select().from(users).where(eq(users.id, payload.sub)),
+      db
+        .select()
+        .from(organizationMembers)
+        .where(
+          and(
+            eq(organizationMembers.userId, payload.sub),
+            eq(organizationMembers.organizationId, payload.org)
+          )
+        ),
+      db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.organizationId, payload.org)),
+      db
+        .select({ id: outlets.id })
+        .from(outlets)
+        .where(and(eq(outlets.organizationId, payload.org), isNull(outlets.deletedAt))),
+      db
+        .select()
+        .from(staff)
+        .where(
+          and(
+            eq(staff.userId, payload.sub),
+            eq(staff.organizationId, payload.org),
+            isNull(staff.deletedAt)
+          )
+        ),
+    ]);
 
+  const session = sessionRows[0];
   if (!session) {
     throw new HttpError(401, 'UNAUTHORIZED', 'Sesi login telah dibatalkan');
   }
 
-  const [user] = await db.select().from(users).where(eq(users.id, payload.sub));
+  const user = userRows[0];
   if (!user || user.status === 'disabled') {
     throw new HttpError(401, 'UNAUTHORIZED', 'Akun tidak aktif atau tidak ditemukan');
   }
 
-  const [member] = await db
-    .select()
-    .from(organizationMembers)
-    .where(
-      and(
-        eq(organizationMembers.userId, payload.sub),
-        eq(organizationMembers.organizationId, payload.org)
-      )
-    );
-
+  const member = memberRows[0];
   if (!member) {
     throw new HttpError(401, 'UNAUTHORIZED', 'Membership organisasi tidak terdaftar');
   }
 
-  const [sub] = await db
-    .select()
-    .from(subscriptions)
-    .where(eq(subscriptions.organizationId, payload.org));
-
-  const allOutlets = await db
-    .select({ id: outlets.id })
-    .from(outlets)
-    .where(and(eq(outlets.organizationId, payload.org), isNull(outlets.deletedAt)));
-  const outletIds = allOutlets.map((o) => o.id);
-
-  const [staffMember] = await db
-    .select()
-    .from(staff)
-    .where(and(eq(staff.userId, user.id), eq(staff.organizationId, payload.org), isNull(staff.deletedAt)));
+  const sub = subscriptionRows[0];
+  const outletIds = outletRows.map((o) => o.id);
+  const staffMember = staffRows[0];
 
   let permittedOutletIds: string[];
   if (member.orgRole === 'owner' || member.orgRole === 'admin') {

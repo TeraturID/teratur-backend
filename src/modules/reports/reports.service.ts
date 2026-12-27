@@ -62,55 +62,32 @@ export const reportsService = {
     const periodDays = daysBetween(query.from, query.to);
     const ropAllowed = planAllowsRop(ctx.planCode);
 
-    const conds = [
-      eq(ingredients.organizationId, organizationId),
-      sql`${ingredients.deletedAt} IS NULL`,
-      ...(query.category ? [eq(ingredients.category, query.category as any)] : []),
-      ...(query.search
-        ? [or(sql`LOWER(${ingredients.name}) LIKE LOWER(${`%${query.search}%`})`, sql`LOWER(${ingredients.sku}) LIKE LOWER(${`%${query.search}%`})`)]
-        : []),
-    ];
-
-    const rows = await db
+    // Saldo & mutasi diagregasi per item dalam subquery (disaring organisasi,
+    // outlet aktif, dan periode) lalu di-LEFT JOIN 1:1 ke ingredients.
+    const aggregatedBalances = db
       .select({
-        id: ingredients.id,
-        sku: ingredients.sku,
-        name: ingredients.name,
-        category: ingredients.category,
-        uom: ingredients.uom,
-        minStock: sql<number>`CAST(${ingredients.minStock} AS REAL)`,
-        leadTimeDays: ingredients.leadTimeDays,
-        purchasePriceIdr: ingredients.purchasePriceIdr,
-        purchaseUnitCost: sql<number>`CAST(${ingredients.lastPurchaseUnitCost} AS REAL)`,
-        supplierName: ingredients.supplierName,
-        onHand: sql<number>`CAST(COALESCE(SUM(${inventoryBalances.qtyOnHand}), 0) AS REAL)`,
-        avgCost: sql<number>`CAST(COALESCE(AVG(NULLIF(${inventoryBalances.avgUnitCost}, 0)), 0) AS REAL)`,
+        itemId: inventoryBalances.itemId,
+        onHand: sql<number>`CAST(COALESCE(SUM(${inventoryBalances.qtyOnHand}), 0) AS REAL)`.as('on_hand'),
+        avgCost: sql<number>`CAST(COALESCE(AVG(NULLIF(${inventoryBalances.avgUnitCost}, 0)), 0) AS REAL)`.as('avg_cost'),
       })
-      .from(ingredients)
-      .leftJoin(
-        inventoryBalances,
+      .from(inventoryBalances)
+      .where(
         and(
-          eq(inventoryBalances.itemId, ingredients.id),
+          eq(inventoryBalances.organizationId, organizationId),
           eq(inventoryBalances.itemType, 'ingredient'),
           ...(activeOutletId ? [eq(inventoryBalances.outletId, activeOutletId)] : []),
         ),
       )
-      .where(and(...conds))
-      .groupBy(
-        ingredients.id, ingredients.sku, ingredients.name, ingredients.category,
-        ingredients.uom, ingredients.minStock, ingredients.leadTimeDays,
-        ingredients.purchasePriceIdr, ingredients.supplierName,
-      )
-      .limit(query.limit)
-      .offset(offset);
+      .groupBy(inventoryBalances.itemId)
+      .as('agg_balances');
 
     // Mutasi per SKU dalam periode: masuk (qty>0) & keluar (qty<0) untuk
     // stokAwal/masuk/keluar selaras kolom LaporanStokPage + dailyUsage (ROP).
-    const moveRows = await db
+    const aggregatedMovements = db
       .select({
         itemId: stockMovements.itemId,
-        inQty: sql<number>`CAST(COALESCE(SUM(CASE WHEN ${stockMovements.qty} > 0 THEN ${stockMovements.qty} ELSE 0 END), 0) AS REAL)`,
-        outQty: sql<number>`CAST(COALESCE(SUM(CASE WHEN ${stockMovements.qty} < 0 THEN ABS(${stockMovements.qty}) ELSE 0 END), 0) AS REAL)`,
+        inQty: sql<number>`CAST(COALESCE(SUM(CASE WHEN ${stockMovements.qty} > 0 THEN ${stockMovements.qty} ELSE 0 END), 0) AS REAL)`.as('in_qty'),
+        outQty: sql<number>`CAST(COALESCE(SUM(CASE WHEN ${stockMovements.qty} < 0 THEN ABS(${stockMovements.qty}) ELSE 0 END), 0) AS REAL)`.as('out_qty'),
       })
       .from(stockMovements)
       .where(
@@ -122,33 +99,100 @@ export const reportsService = {
           ...(query.to ? [lte(stockMovements.occurredAt, new Date(`${query.to}T23:59:59+08:00`))] : []),
         ),
       )
-      .groupBy(stockMovements.itemId);
+      .groupBy(stockMovements.itemId)
+      .as('agg_movements');
 
-    const moveMap = new Map(moveRows.map((r) => [r.itemId, { inQty: r.inQty || 0, outQty: r.outQty || 0 }]));
+    const onHandExpr = sql<number>`CAST(COALESCE(${aggregatedBalances.onHand}, 0) AS REAL)`;
+    const inQtyExpr = sql<number>`CAST(COALESCE(${aggregatedMovements.inQty}, 0) AS REAL)`;
+    const outQtyExpr = sql<number>`CAST(COALESCE(${aggregatedMovements.outQty}, 0) AS REAL)`;
+    const dailyUsageExpr = sql<number>`(${outQtyExpr} / ${periodDays})`;
+    const leadTimeExpr = sql<number>`COALESCE(${ingredients.leadTimeDays}, 3)`;
+    const ropExpr = sql<number>`(${ingredients.minStock} + ${dailyUsageExpr} * ${leadTimeExpr})`;
+
+    // Status dihitung di SQL agar filter status bisa diterapkan SEBELUM
+    // LIMIT/OFFSET dan COUNT memakai predikat yang sama (PRD §6.16).
+    const overstockExpr = ropAllowed
+      ? sql`(
+          ${onHandExpr} > MAX(${ingredients.minStock} * 4, ${ropExpr} * 3)
+          AND ${dailyUsageExpr} < (${ingredients.minStock} / 30)
+        )`
+      : sql`0`;
+
+    const statusExpr = sql<string>`CASE
+      WHEN ${onHandExpr} <= 0 THEN 'critical'
+      WHEN ${onHandExpr} <= ${ingredients.minStock} THEN 'low'
+      WHEN ${overstockExpr} THEN 'overstock'
+      ELSE 'ok'
+    END`;
+
+    const searchPattern = query.search ? `%${query.search}%` : null;
+    const conds = [
+      eq(ingredients.organizationId, organizationId),
+      sql`${ingredients.deletedAt} IS NULL`,
+      ...(query.category ? [eq(ingredients.category, query.category as any)] : []),
+      ...(searchPattern
+        ? [
+            or(
+              sql`LOWER(${ingredients.name}) LIKE LOWER(${searchPattern})`,
+              sql`LOWER(${ingredients.sku}) LIKE LOWER(${searchPattern})`,
+              sql`LOWER(COALESCE(${ingredients.supplierName}, '')) LIKE LOWER(${searchPattern})`,
+            ),
+          ]
+        : []),
+      ...(query.status ? [sql`${statusExpr} = ${query.status}`] : []),
+    ];
+
+    const rowsQuery = db
+      .select({
+        id: ingredients.id,
+        sku: ingredients.sku,
+        name: ingredients.name,
+        category: ingredients.category,
+        uom: ingredients.uom,
+        minStock: sql<number>`CAST(${ingredients.minStock} AS REAL)`,
+        leadTimeDays: sql<number>`COALESCE(${ingredients.leadTimeDays}, 3)`,
+        purchasePriceIdr: ingredients.purchasePriceIdr,
+        purchaseUnitCost: sql<number>`CAST(${ingredients.lastPurchaseUnitCost} AS REAL)`,
+        supplierName: ingredients.supplierName,
+        onHand: onHandExpr,
+        avgCost: sql<number>`CAST(COALESCE(${aggregatedBalances.avgCost}, 0) AS REAL)`,
+        inQty: inQtyExpr,
+        outQty: outQtyExpr,
+        status: statusExpr,
+      })
+      .from(ingredients)
+      .leftJoin(aggregatedBalances, eq(aggregatedBalances.itemId, ingredients.id))
+      .leftJoin(aggregatedMovements, eq(aggregatedMovements.itemId, ingredients.id))
+      .where(and(...conds))
+      .orderBy(ingredients.name, ingredients.id)
+      .limit(query.limit)
+      .offset(offset);
+
+    const countQuery = db
+      .select({ total: sql<number>`CAST(COUNT(*) AS INTEGER)` })
+      .from(ingredients)
+      .leftJoin(aggregatedBalances, eq(aggregatedBalances.itemId, ingredients.id))
+      .leftJoin(aggregatedMovements, eq(aggregatedMovements.itemId, ingredients.id))
+      .where(and(...conds));
+
+    const [rows, countRows] = await Promise.all([rowsQuery, countQuery]);
 
     const items = rows.map((r) => {
       const onHand = r.onHand || 0;
       const minStock = r.minStock || 0;
-      const avgCost = r.avgCost || Number((r as any).purchaseUnitCost ?? r.purchasePriceIdr) || 0;
-      const moves = moveMap.get(r.id) || { inQty: 0, outQty: 0 };
-      const masuk = moves.inQty;
-      const keluar = moves.outQty;
+      const avgCost = r.avgCost || Number(r.purchaseUnitCost ?? r.purchasePriceIdr) || 0;
+      const masuk = r.inQty || 0;
+      const keluar = r.outQty || 0;
       const stokAwal = onHand - masuk + keluar;
       const dailyUsage = keluar / periodDays;
+      const leadTimeDays = r.leadTimeDays ?? 3;
 
-      const rop = ropAllowed ? minStock + dailyUsage * (r.leadTimeDays ?? 3) : null;
+      const rop = ropAllowed ? minStock + dailyUsage * leadTimeDays : null;
       const daysToStockout = dailyUsage > 0 ? onHand / dailyUsage : null;
       const reorderQty =
         rop !== null && onHand <= rop
-          ? Math.max(minStock * 2, Math.ceil(dailyUsage * ((r.leadTimeDays ?? 3) + 7)) - onHand)
+          ? Math.max(minStock * 2, Math.ceil(dailyUsage * (leadTimeDays + 7)) - onHand)
           : 0;
-
-      let status: 'ok' | 'low' | 'critical' | 'overstock' = 'ok';
-      if (onHand <= 0) status = 'critical';
-      else if (onHand <= minStock) status = 'low';
-      else if (rop !== null && onHand > Math.max(minStock * 4, rop * 3) && dailyUsage < minStock / 30) status = 'overstock';
-
-      if (query.status && status !== query.status) return null;
 
       return {
         id: r.id,
@@ -163,21 +207,16 @@ export const reportsService = {
         minStock,
         biayaPerSatuan: avgCost,
         totalNilai: Math.round(onHand * avgCost),
-        status,
-        leadTimeDays: r.leadTimeDays ?? 3,
+        status: r.status as 'ok' | 'low' | 'critical' | 'overstock',
+        leadTimeDays,
         dailyUsage: Number(dailyUsage.toFixed(2)),
         rop: rop !== null ? Number(rop.toFixed(2)) : null,
         daysToStockout: daysToStockout !== null ? Number(daysToStockout.toFixed(1)) : null,
         reorderQty: Math.max(0, Math.ceil(reorderQty)),
         supplierName: r.supplierName,
       };
-    }).filter(Boolean);
+    });
 
-    const [countRow] = await db
-      .select({ total: sql<number>`CAST(COUNT(*) AS INTEGER)` })
-      .from(ingredients)
-      .where(and(...conds));
-
-    return { data: items, total: countRow?.total || items.length };
+    return { data: items, total: Number(countRows[0]?.total) || 0 };
   },
 };

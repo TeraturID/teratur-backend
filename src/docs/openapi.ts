@@ -84,6 +84,7 @@ import {
 import {
   askAdvisorSchema,
   aiChatSchema,
+  aiHelpSchema,
 } from '../modules/ai/ai.schemas.js';
 
 const registry = new OpenAPIRegistry();
@@ -1184,6 +1185,18 @@ addRoute({
   security: authSecurity,
   request: { params: idParamSchema },
   responses: { 200: jsonSuccess('Conversation reset'), ...commonErrors },
+});
+
+addRoute({
+  method: 'post',
+  path: '/api/v1/ai/help',
+  tags: ['AI'],
+  summary: 'Ask Pusat Bantuan (RAG) with citations',
+  security: authSecurity,
+  request: {
+    body: { content: { 'application/json': { schema: aiHelpSchema } } },
+  },
+  responses: { 200: jsonSuccess('AI help answer with sources'), ...commonErrors },
 });
 
 addRoute({

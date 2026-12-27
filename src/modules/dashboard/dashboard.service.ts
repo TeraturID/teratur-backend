@@ -14,21 +14,34 @@ export const dashboardService = {
   ) {
     const isGrowthOrAbove = ['growth', 'pro', 'business'].includes(planCode);
     const dates = this.resolveDateRange(query.range, query.from, query.to);
-    const metrics = await dashboardRepo.getMetricsAggregation(
-      organizationId,
-      outletId,
-      dates.from,
-      dates.to
-    );
 
-    // Hitung Periode Sebelumnya untuk Tren %
+    // Hitung periode sebelumnya untuk tren %
     const prevDates = this.getPreviousPeriodDates(dates.from, dates.to);
-    const prevMetrics = await dashboardRepo.getMetricsAggregation(
-      organizationId,
-      outletId,
-      prevDates.from,
-      prevDates.to
-    );
+
+    // 7 query baca independen dijalankan paralel (D1 mengantrekan koneksi ke-7
+    // sesuai batas 6 koneksi simultan per invokasi Worker).
+    const [
+      metrics,
+      prevMetrics,
+      chart,
+      lowStockRaw,
+      outLast7,
+      menuPerformanceRaw,
+      recentSales,
+    ] = await Promise.all([
+      dashboardRepo.getMetricsAggregation(organizationId, outletId, dates.from, dates.to),
+      dashboardRepo.getMetricsAggregation(
+        organizationId,
+        outletId,
+        prevDates.from,
+        prevDates.to
+      ),
+      dashboardRepo.getMonthlyChartData(organizationId, outletId, isGrowthOrAbove),
+      dashboardRepo.getLowStockItems(organizationId, outletId),
+      dashboardRepo.getOutQtyLast7Days(organizationId, outletId),
+      dashboardRepo.getMenuPerformance(organizationId, outletId, dates.from, dates.to),
+      dashboardRepo.getRecentSales(organizationId, outletId),
+    ]);
 
     const omsetNet = metrics.omsetNetIdr;
     const cogs = metrics.cogsIdr;
@@ -48,9 +61,6 @@ export const dashboardService = {
       prevMetrics.omsetNetIdr - prevMetrics.cogsIdr - prevOpex
     );
 
-    const chart = await dashboardRepo.getMonthlyChartData(organizationId, outletId, isGrowthOrAbove);
-    const lowStockRaw = await dashboardRepo.getLowStockItems(organizationId, outletId);
-    const outLast7 = await dashboardRepo.getOutQtyLast7Days(organizationId, outletId);
     const outMap = new Map(outLast7.map((r) => [r.itemId, r.outQty || 0]));
 
     // burnRate real (PRD §10.5) + status overstock selaras laporan stok (PRD §6.16)
@@ -67,7 +77,6 @@ export const dashboardService = {
       return { ...item, status, burnRatePerDay };
     });
 
-    const menuPerformanceRaw = await dashboardRepo.getMenuPerformance(organizationId, outletId);
     const menuPerformance = menuPerformanceRaw.map((item) => {
       const marginPct =
         isGrowthOrAbove && item.sellingPriceIdr > 0
@@ -78,8 +87,6 @@ export const dashboardService = {
         marginPct,
       };
     });
-
-    const recentSales = await dashboardRepo.getRecentSales(organizationId, outletId);
 
     return {
       kpis: {

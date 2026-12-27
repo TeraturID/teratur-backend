@@ -1,4 +1,4 @@
-import type { D1Database } from '@cloudflare/workers-types';
+import type { D1Database, RateLimit } from '@cloudflare/workers-types';
 import type { Database } from '../db/client.js';
 import type { PlanCode, StaffRole } from '../db/schema/enums.js';
 
@@ -27,6 +27,14 @@ export type Bindings = {
   SEED_DEMO: string;
   LOG_LEVEL: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
 
+  // Traffic protection (opsional; tanpa binding, middleware tetap jalan tanpa limit)
+  RL_AUTH?: RateLimit;
+  RL_API?: RateLimit;
+  RL_SEED?: RateLimit;
+  BLOCKED_BOT_UA?: string; // daftar tambahan substring user-agent yang diblokir, pisahkan koma
+  ENABLE_API_DOCS?: string; // "true" untuk mengaktifkan /docs & /openapi.json
+  SEED_SECRET?: string; // secret khusus POST /dev/seed (pengganti JWT_ACCESS_SECRET di production)
+
   // Secrets (dari .dev.vars / wrangler secret put)
   JWT_ACCESS_SECRET: string;
   JWT_REFRESH_SECRET: string;
@@ -36,6 +44,8 @@ export type Bindings = {
   MAIL_FROM_EMAIL?: string;
   RAG_SERVICE_URL?: string;
   RAG_SERVICE_API_KEY?: string;
+  AI_SERVICE_URL?: string;
+  AI_SERVICE_API_KEY?: string;
 };
 
 export type Variables = {
