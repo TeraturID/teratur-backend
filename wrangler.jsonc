@@ -45,6 +45,7 @@
     "MAIL_FROM_EMAIL": "noreply@mail.teratur.co.id",
     "MAIL_FROM_NAME": "Teratur",
     "NODE_ENV": "production",
+    "NODE_VERSION": "24",
     "SEED_DEMO": "false",
     "ENABLE_API_DOCS": "false"
     // Opsional: tambahan pola user-agent yang diblokir (dipisah koma), contoh:
